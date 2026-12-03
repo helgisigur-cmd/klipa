@@ -11,7 +11,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-#c {
+#c, #fx {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -19,17 +19,31 @@ html, body {
   display: block;
   touch-action: none;
 }
+#fx { pointer-events: none; }
+
+button { font: inherit; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Efst: afturkall og hillan ---------- */
+#top {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(110px + env(safe-area-inset-right));
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  pointer-events: none;
+}
+#top > * { pointer-events: auto; }
 
 /* Stór afturkallshnappur, alltaf á sama stað. */
 #undo {
-  position: fixed;
-  left: calc(20px + env(safe-area-inset-left));
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
+  flex: none;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: none;
-  padding: 16px;
+  padding: 14px;
   background: #fffaf0;
   color: #6b4b2a;
   box-shadow: 0 6px 0 #d9c3a0, 0 10px 18px rgba(80, 50, 20, 0.25);
@@ -40,18 +54,125 @@ html, body {
 #undo:disabled { opacity: 0.35; }
 #undo svg { width: 100%; height: 100%; }
 
-/* Púlsandi hringur yfir dósinni þegar borðið er autt. */
-#hint {
+/* Hillan: viðarfjöl með tilbúnum leirhlutum. */
+#shelf {
+  flex: 1;
+  min-height: 72px;
+  display: flex;
+  gap: 8px;
+  padding: 4px 10px 12px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  background:
+    linear-gradient(#0000 calc(100% - 14px), #b98552 calc(100% - 14px), #a06d3e calc(100% - 4px), #0000 calc(100% - 4px));
+  scrollbar-width: none;
+}
+#shelf::-webkit-scrollbar { display: none; }
+.shelf-item {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 3px 2px rgba(80, 50, 20, 0.3));
+}
+
+/* ---------- Verkfærabakkinn ---------- */
+#tools {
   position: fixed;
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
+  right: calc(10px + env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 26px;
+  background: rgba(255, 250, 240, 0.85);
+  box-shadow: 0 8px 20px rgba(80, 50, 20, 0.2);
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.tool {
+  width: 68px;
+  height: 68px;
+  flex: none;
+  border: none;
+  border-radius: 20px;
+  padding: 8px;
+  background: transparent;
+  touch-action: manipulation;
+  transition: transform 0.1s, background 0.15s;
+}
+.tool svg { width: 100%; height: 100%; display: block; }
+.tool.on { background: #ffe2a8; transform: scale(1.08); box-shadow: inset 0 0 0 3px #f2b54a; }
+
+/* ---------- Leirdósir ---------- */
+#tubs {
+  position: fixed;
+  left: calc(100px + env(safe-area-inset-left));
+  right: calc(100px + env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 6px;
+  padding: 8px 6px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  justify-content: safe center;
+  scrollbar-width: none;
+}
+#tubs::-webkit-scrollbar { display: none; }
+.tub {
+  --clay: #e53935;
+  flex: none;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
-  border: 6px solid rgba(255, 255, 255, 0.9);
-  pointer-events: none;
+  position: relative;
+  background: radial-gradient(circle at 50% 45%, #fffdf8 60%, #e8dcc6 70%, #fbf6ec 74%);
+  box-shadow: 0 5px 0 #d9c7a8, 0 8px 12px rgba(80, 50, 20, 0.25);
+}
+.tub::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.45), transparent 45%),
+    radial-gradient(circle at 60% 70%, rgba(0, 0, 0, 0.18), transparent 60%),
+    var(--clay);
+  box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.25);
+}
+.tub.pop { animation: pop 0.5s ease-out; }
+.tub.hint::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.95);
   animation: pulse 1.6s ease-out infinite;
+  pointer-events: none;
+}
+.shelf-item.pop { animation: pop 0.5s ease-out; }
+
+@keyframes pop {
+  0% { transform: scale(0.3); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
 }
 @keyframes pulse {
-  0% { transform: scale(0.6); opacity: 0.9; }
+  0% { transform: scale(0.7); opacity: 0.9; }
   100% { transform: scale(1.4); opacity: 0; }
+}
+
+/* Sími: minni hnappar. */
+@media (max-height: 500px) {
+  #undo { width: 56px; height: 56px; padding: 10px; }
+  #shelf { min-height: 52px; }
+  .shelf-item { width: 48px; height: 48px; }
+  .tool { width: 50px; height: 50px; padding: 5px; border-radius: 14px; }
+  #tools { gap: 4px; padding: 6px; max-height: calc(100% - 20px); }
+  .tub { width: 50px; height: 50px; }
+  .tub::after { inset: 6px; }
+  #tubs { left: 76px; right: 76px; bottom: 4px; padding: 6px 4px; }
 }

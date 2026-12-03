@@ -3,24 +3,34 @@
 Leirapp fyrir krakka á spjaldtölvum og símum. Krakkar leira með fingrunum og búa
 síðar til stuttar leirmyndir ramma fyrir ramma.
 
-## Staðan: Áfangi 0, leirtilfinningin
+## Staðan: Áfangi 1, Leirborðið
 
-Þetta er fyrsta prófunarútgáfan. Hún á bara að svara einni spurningu: *líður
-leirinn eins og leir?*
+**Leirdósir** (neðst): 12 litir og þrír húðlitir. Haltu fingri á dós; því lengur, því stærri
+klípa. Dragðu hana út á borðið, eða slepptu í dósinni og þá skoppar hún upp á borðið.
+Leir sem er dreginn aftur ofan í dós hverfur. Blandaðir litir fá sína eigin dós.
 
-- **Tvær leirdósir** neðst á skjánum, rauð og hvít (t.d. fyrir augu).
-- **Klípa:** haltu fingri á dósinni. Því lengur sem haldið er, því stærri verður klípan.
-  Dragðu hana út á borðið, eða slepptu henni í dósinni og þá skoppar hún út.
-- **Rúlla:** strjúktu fram og til baka yfir klípu. Hún snýst undir fingrinum og verður
-  smám saman að sléttri kúlu (*ding* þegar hún er orðin alveg kringlótt).
-- **Festa:** dragðu klípu á aðra klípu. Hún sest þar sem fingurinn er, þrýstist
-  aðeins saman við hina og festist (*plopp*). Klípur sem eru fastar saman færast saman.
-- **Aftur í dósina:** dragðu klípu (eða leirhlut) aftur ofan í dósina.
-- **Afturkall:** stóri hnappurinn niðri til vinstri. Allt vistast sjálfkrafa á tækinu.
-- Leiráferð með fingraförum, hljóð búin til í rauntíma og titringur (á Android).
+**Grunnhreyfingar (höndin):**
 
-**Lokið þegar:** barn sem prófar brosir og vill halda áfram að klípa og festa, án
-þess að vera sýnt hvernig.
+| Hreyfing | Hvað gerist |
+| --- | --- |
+| Hringir yfir klípu | Rúllar henni í kúlu (*ding* þegar hún er alveg kringlótt) |
+| Fram og til baka í beina línu | Rúllar henni í pylsu eða orm |
+| Þrír fingur á klípu | Fletur hana út |
+| Draga klípu á aðra klípu | Festir hana; löng klípa leggst lárétt (augabrún, hönd) |
+| Pota með einum fingri | Gerir holu |
+| Tveir fingur klípa saman á leirhlut | Klípur út odd (eyra, nef) |
+| Halda á klípu og hrista | Losar hana af leirhlutnum |
+| Snúa snúningsdiskinum | Allt sem stendur á honum snýst |
+| Draga leirhlut upp á hilluna | Geymir hann; dragðu hann aftur niður til að fá afrit |
+
+**Verkfærabakkinn** (hægra megin): hönd, kökukefli (fletur), leirhnífur (sker í tvennt eða
+gerir munn), tannstöngull (línur og göt), gaffall (hár og feldur), stimplar (stjarna, hjarta,
+hringur; ýttu aftur til að skipta), blanda (dragðu klípu á aðra og hnoðaðu í marmara, svo
+nýjan lit) og augnastimpill (tilbúin augu).
+
+Stóri afturkallshnappurinn er efst til vinstri. Allt vistast sjálfkrafa á tækinu.
+
+**Lokið þegar:** fimm ára barn býr til leirkarl með augum og augabrúnum á innan við 10 mínútum.
 
 ## Keyra
 
@@ -38,8 +48,10 @@ og notkun án nets virki. Í Chrome á Android: valmynd → *Bæta við heimaskj
 
 | Skrá | Hlutverk |
 | --- | --- |
-| `js/main.js` | Senan, snerting, dósin, rúllun, festing, afturkall og vistun |
-| `js/clay.js` | Lögun klípu: ójöfnur, oddur og flatir snertifletir með bólginni brún |
+| `js/main.js` | Snerting, grunnhreyfingar og verkfæri |
+| `js/world.js` | Senan, klípur og leirhlutir, snúningsdiskur, afturkall og vistun |
+| `js/ui.js` | Leirdósir, verkfærabakki og hillan |
+| `js/clay.js` | Lögun og litur klípu: kúla/pylsa/plata, ójöfnur, holur, oddar, rásir, skurðir, marmari |
 | `js/texture.js` | Fingraför í leirnum og viðarborðið, búin til í kóða |
 | `js/sound.js` | Hljóð (Web Audio) og titringur |
 | `sw.js` | Geymir appið á tækinu svo það virki án nets |

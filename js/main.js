@@ -1,656 +1,949 @@
-// Klípa — Áfangi 0: Leirtilfinningin.
-// Ein leirdós. Klípa leir úr dósinni, rúlla kúlu, festa á aðra kúlu.
+// Klípa — Áfangi 1: Leirborðið.
+// Snerting, grunnhreyfingar og verkfærabakkinn.
 import * as THREE from 'three';
-import { makeClayNormalMap, makeTableTexture } from './texture.js';
-import { buildBlobGeometry } from './clay.js';
+import * as w from './world.js';
+import { W, V, Q, DISC } from './world.js';
+import { paramDir, mixedColor } from './clay.js';
 import * as sfx from './sound.js';
+import {
+  ui, COLORS, renderTubs, renderTools, renderShelf, addToShelf, tubAt, overShelf, popTub, setHint,
+} from './ui.js';
 
-// Áfangi 0: rauð og hvít dós. Fleiri litir koma í Áfanga 1.
-// band = liturinn á rendinni utan á dósinni.
-const TUBS = [
-  { color: '#e8473b', band: '#e8473b' },
-  { color: '#f4efe4', band: '#cfc6b6' },
-];
-const TUB_GAP = 2.6;
-const TUB_R = 1.05;
-const TUB_TOP = 0.62;
 const LIFT = 0.7;
-const MIN_R = 0.22, MAX_R = 0.8, GROW_TIME = 2.4;
-const START_LUMP = 0.2;
-const SAVE_KEY = 'klipa.afangi0';
+const MIN_R = 0.12, MAX_R = 0.8, GROW_TIME = 2.4, START_LUMP = 0.2;
+const TAKE_H = 0.6;
+const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+const EYE_WHITE = '#f7f3ea', EYE_BLACK = '#1d1b1a';
 
-// ---------- Senan ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#f3e6cf');
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-
-scene.add(new THREE.HemisphereLight('#fff7ea', '#c9a982', 1.3));
-const sun = new THREE.DirectionalLight('#fff3e0', 2.4);
-sun.position.set(-4, 11, 5);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 30 });
-sun.shadow.bias = -0.0005;
-sun.shadow.normalBias = 0.02;
-scene.add(sun);
-
-const table = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
-  new THREE.MeshStandardMaterial({ map: makeTableTexture(), roughness: 0.9 })
-);
-table.receiveShadow = true;
-scene.add(table);
-
-const clayNormal = makeClayNormalMap();
-clayNormal.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const materials = new Map();
-function clayMaterial(color) {
-  let m = materials.get(color);
-  if (!m) {
-    m = new THREE.MeshPhysicalMaterial({
-      color, roughness: 0.72, metalness: 0,
-      normalMap: clayNormal, normalScale: new THREE.Vector2(0.55, 0.55),
-      sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff'),
-    });
-    materials.set(color, m);
-  }
-  return m;
-}
-
-// Leirdósirnar.
-function makeTub(def) {
-  const tub = new THREE.Group();
-  const plastic = new THREE.MeshStandardMaterial({ color: '#fbf7ef', roughness: 0.35, side: THREE.DoubleSide });
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(TUB_R, TUB_R * 0.92, TUB_TOP + 0.08, 56, 1, true), plastic);
-  wall.position.y = (TUB_TOP + 0.08) / 2;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(TUB_R, 0.07, 12, 56).rotateX(Math.PI / 2), plastic);
-  rim.position.y = TUB_TOP + 0.08;
-  const band = new THREE.Mesh(
-    new THREE.CylinderGeometry(TUB_R * 0.975, TUB_R * 0.955, 0.22, 56, 1, true),
-    new THREE.MeshStandardMaterial({ color: def.band, roughness: 0.5 })
-  );
-  band.position.y = 0.3;
-  band.scale.setScalar(1.012);
-  const capAngle = 0.35;
-  const capScale = (TUB_R * 0.97) / Math.sin(capAngle);
-  const clayTop = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 12, 0, Math.PI * 2, 0, capAngle), clayMaterial(def.color));
-  clayTop.scale.setScalar(capScale);
-  clayTop.position.y = TUB_TOP - capScale * Math.cos(capAngle) - 0.02;
-  for (const m of [wall, rim, band, clayTop]) { m.castShadow = true; m.receiveShadow = true; tub.add(m); }
-  tub.userData = { color: def.color, taking: false };
-  scene.add(tub);
-  return tub;
-}
-const tubs = TUBS.map(makeTub);
-
-// ---------- Gögn ----------
-// Klípa: {id, color, r, lump, seed, axis, pos, quat, links:[id], group}
-let blobs = new Map();
-const meshes = new Map();
-let nextId = 1;
-const undoStack = [];
-
-const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
-const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-
-function contactsFor(b) {
-  const inv = tmpQ.set(b.quat[0], b.quat[1], b.quat[2], b.quat[3]).invert();
-  const list = [];
-  const rA = b.r;
-  for (const id of b.links) {
-    const o = blobs.get(id);
-    if (!o) continue;
-    const d = V(o.pos).sub(V(b.pos));
-    const D = d.length();
-    if (D < 1e-4) continue;
-    let t = (D * D + rA * rA - o.r * o.r) / (2 * D);
-    t = Math.min(Math.max(t, -0.3 * rA), 0.97 * rA);
-    const discR = Math.sqrt(Math.max(rA * rA - t * t, (0.2 * rA) ** 2));
-    d.divideScalar(D).applyQuaternion(inv);
-    list.push({ u: [d.x, d.y, d.z], t, discR, band: Math.min(0.45 * discR, 0.5 * rA), bulge: 0.14 * discR });
-  }
-  // Borðið.
-  if (b.pos[1] < b.r) {
-    const t = Math.max(b.pos[1], 0.3 * rA);
-    const discR = Math.sqrt(Math.max(rA * rA - t * t, 1e-4));
-    const u = new THREE.Vector3(0, -1, 0).applyQuaternion(inv);
-    list.push({ u: [u.x, u.y, u.z], t, discR, band: 0.35 * discR, bulge: 0.08 * discR });
-  }
-  return list;
-}
-
-function syncMesh(b) {
-  const m = meshes.get(b.id);
-  m.position.set(b.pos[0], b.pos[1], b.pos[2]);
-  m.quaternion.set(b.quat[0], b.quat[1], b.quat[2], b.quat[3]);
-}
-
-function rebuild(b) {
-  let m = meshes.get(b.id);
-  const geo = buildBlobGeometry(b, contactsFor(b));
-  if (!m) {
-    m = new THREE.Mesh(geo, clayMaterial(b.color));
-    m.castShadow = true;
-    m.receiveShadow = true;
-    m.userData.id = b.id;
-    meshes.set(b.id, m);
-    scene.add(m);
-  } else {
-    m.geometry.dispose();
-    m.geometry = geo;
-  }
-  syncMesh(b);
-  requestRender();
-}
-
-function removeBlob(id) {
-  const m = meshes.get(id);
-  if (m) { scene.remove(m); m.geometry.dispose(); meshes.delete(id); }
-  blobs.delete(id);
-}
-
-const members = (g) => [...blobs.values()].filter((b) => b.group === g);
-
-function moveGroup(g, dx, dy, dz) {
-  for (const b of members(g)) {
-    b.pos[0] += dx; b.pos[1] += dy; b.pos[2] += dz;
-    syncMesh(b);
-  }
-  requestRender();
-}
-
-// ---------- Vistun og afturkall ----------
-const snapshot = () => JSON.stringify({ v: 1, nextId, blobs: [...blobs.values()] });
-
-function restore(json) {
-  for (const id of [...meshes.keys()]) removeBlob(id);
-  const s = JSON.parse(json);
-  blobs = new Map(s.blobs.map((b) => [b.id, b]));
-  nextId = s.nextId;
-  for (const b of blobs.values()) rebuild(b);
-  updateHint();
-}
-
-function save() {
-  try { localStorage.setItem(SAVE_KEY, snapshot()); } catch { /* t.d. huliðsgluggi */ }
-}
-
-function commit(before) {
-  undoStack.push(before);
-  if (undoStack.length > 60) undoStack.shift();
-  undoBtn.disabled = false;
-  save();
-  updateHint();
-}
-
+const fx = document.getElementById('fx');
+const fxc = fx.getContext('2d');
 const undoBtn = document.getElementById('undo');
-undoBtn.addEventListener('click', () => {
-  sfx.unlock();
-  if (!undoStack.length || active.size || tweens.length) return;
-  restore(undoStack.pop());
-  undoBtn.disabled = undoStack.length === 0;
-  save();
-  sfx.whoosh();
-  sfx.buzz(15);
-});
 
-// ---------- Hreyfimyndir ----------
-const tweens = [];
-const busyGroups = new Set();
-function tween(dur, fn, done) {
-  tweens.push({ t0: performance.now(), dur, fn, done });
-}
-function squash(id, amount = 1) {
-  const m = meshes.get(id);
-  if (!m) return;
-  tween(420, (k) => {
-    const a = 0.16 * amount * Math.exp(-5 * k) * Math.cos(12 * k);
-    m.scale.set(1 + a * 0.5, 1 - a, 1 + a * 0.5);
-  }, () => m.scale.set(1, 1, 1));
-}
+// pointerId -> ástand fingurs
+const active = new Map();
+const now = () => performance.now();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fingersOn = (g) => [...active.values()].filter((s) => s.group === g && s.mode !== 'none');
 
-// Lætur hlut falla niður á borðið svo neðsta klípan hvíli á því.
-function settle(g, done) {
-  const ms = members(g);
-  if (!ms.length) { done && done(); return; }
-  let low = ms[0];
-  for (const b of ms) if (b.pos[1] - b.r < low.pos[1] - low.r) low = b;
-  const dy = low.r * 0.9 - low.pos[1];
-  const start = ms.map((b) => b.pos[1]);
-  busyGroups.add(g);
-  tween(Math.min(260, 120 + Math.abs(dy) * 160), (k) => {
-    const e = k * k;
-    ms.forEach((b, i) => { b.pos[1] = start[i] + dy * e; syncMesh(b); });
-  }, () => {
-    busyGroups.delete(g);
-    for (const b of ms) rebuild(b);
-    done && done(low);
-  });
-}
+function rebuildGroup(g) { for (const b of w.members(g)) w.rebuild(b); }
+function setQuat(b, q) { b.quat = [q.x, q.y, q.z, q.w]; w.syncMesh(b); }
 
-// ---------- Myndavél og staðsetning dósar ----------
-function layout() {
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  const a = camera.aspect;
-  const k = a >= 1.3 ? 1 : 1.3 / a;
-  camera.position.set(0, 9.5 * k, 10 * k);
-  camera.lookAt(0, 0, 0.2);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-  // Dósin neðst fyrir miðju.
-  const r = new THREE.Raycaster();
-  r.setFromCamera(new THREE.Vector2(0, -0.6), camera);
-  const p = new THREE.Vector3();
-  r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TUB_TOP), p);
-  tubs.forEach((tub, i) => {
-    tub.position.set(p.x + (i - (tubs.length - 1) / 2) * TUB_GAP, 0, p.z - TUB_R * 0.3);
-  });
-  updateHint();
-  requestRender();
-}
-window.addEventListener('resize', layout);
-
-// ---------- Tínsla ----------
-const raycaster = new THREE.Raycaster();
-const ndc = new THREE.Vector2();
-function setRay(x, y) {
-  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(ndc, camera);
-}
-function toScreen(v) {
-  const p = v.clone().project(camera);
-  return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
-}
-function screenRadius(center, r) {
-  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-  const a = toScreen(center), b = toScreen(center.clone().addScaledVector(right, r));
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-// Finnur klípu undir fingri. Ef fingurinn hittir ekki nákvæmlega er næsta klípa
-// tekin ef hún er nálægt ("segulmögnuð" fyrir litla fingur).
-function pickBlob(x, y, excludeGroup = null) {
-  setRay(x, y);
-  const cand = [...meshes.values()].filter((m) => {
-    const b = blobs.get(m.userData.id);
-    return b && b.group !== excludeGroup && !busyGroups.has(b.group);
-  });
-  const hits = raycaster.intersectObjects(cand, false);
-  if (hits.length) {
-    const b = blobs.get(hits[0].object.userData.id);
-    return { blob: b, point: hits[0].point.clone() };
+// ---------- Breytingar á lögun ----------
+function fadeMarks(b) {
+  for (const m of b.marks) {
+    if (m.type === 'pull') m.amt *= 0.55; else m.depth *= 0.55;
   }
-  let best = null, bestD = Infinity;
-  for (const m of cand) {
-    const b = blobs.get(m.userData.id);
-    const c = V(b.pos);
-    const s = toScreen(c);
-    const d = Math.hypot(s.x - x, s.y - y);
-    const lim = screenRadius(c, b.r) + 28;
-    if (d < lim && d < bestD) { best = b; bestD = d; }
-  }
-  if (!best) return null;
-  const c = V(best.pos);
-  const onRay = raycaster.ray.closestPointToPoint(c, new THREE.Vector3());
-  const n = onRay.sub(c);
-  if (n.lengthSq() < 1e-8) n.copy(raycaster.ray.direction).negate();
-  n.normalize();
-  return { blob: best, point: c.addScaledVector(n, best.r) };
+  b.marks = b.marks.filter((m) => (m.type === 'pull' ? m.amt : m.depth) > 0.004);
 }
 
-function tubScreen(tub) {
-  const c = new THREE.Vector3(tub.position.x, TUB_TOP, tub.position.z);
-  return { ...toScreen(c), r: screenRadius(c, TUB_R) };
-}
-// Skilar dósinni undir fingrinum, eða null.
-function tubAt(x, y, scale = 1) {
-  let best = null, bestD = Infinity;
-  for (const tub of tubs) {
-    const t = tubScreen(tub);
-    const d = Math.hypot(x - t.x, y - t.y);
-    if (d < t.r * scale + 12 && d < bestD) { best = tub; bestD = d; }
+// Skorin klípa verður heil aftur þegar hún er rúlluð, og minnkar í samræmi.
+function unclip(b) {
+  if (!b.clips.length) return;
+  let f = 1;
+  for (const c of b.clips) {
+    const t = clamp(c.t / b.r, -1, 1);
+    f *= ((1 + t) ** 2 * (2 - t)) / 4;
   }
-  return best;
+  b.r *= Math.cbrt(clamp(f, 0.05, 1));
+  b.clips = [];
 }
-const nearTub = (tub, x, y, scale = 1) => {
-  const t = tubScreen(tub);
-  return Math.hypot(x - t.x, y - t.y) < t.r * scale + 12;
-};
 
-// ---------- Vísbending ----------
-const hint = document.getElementById('hint');
-function updateHint() {
-  const show = blobs.size === 0 && active.size === 0;
-  hint.hidden = !show;
-  if (show) {
-    const t = tubScreen(tubs[0]);
-    hint.style.left = `${t.x}px`;
-    hint.style.top = `${t.y}px`;
+function addCustomColor(c) {
+  if (COLORS.includes(c) || W.custom.includes(c)) return;
+  W.custom.push(c);
+  if (W.custom.length > 10) W.custom.shift();
+  renderTubs(W.custom);
+  setTimeout(() => popTub(c), 30);
+}
+
+// Hnoðun blandar litunum smám saman. Fullblandaður litur fær sína eigin dós.
+function mixUp(b, k) {
+  if (b.colors.length < 2) return false;
+  b.mix += k;
+  if (b.mix < 1) return false;
+  const c = mixedColor(b.colors);
+  b.colors = [{ c, f: 1 }];
+  b.mix = 0;
+  addCustomColor(c);
+  sfx.ding();
+  return true;
+}
+
+const isRound = (b) => b.lump === 0 && !b.marks.length && b.s.every((v) => Math.abs(v - 1) < 0.04);
+
+function ballStep(b, s) {
+  const was = isRound(b);
+  b.s = b.s.map((v) => v + (1 - v) * 0.4);
+  const k = Math.cbrt(1 / (b.s[0] * b.s[1] * b.s[2]));
+  b.s = b.s.map((v) => (Math.abs(v * k - 1) < 0.03 ? 1 : v * k));
+  b.lump = b.lump * 0.7 < 0.015 ? 0 : b.lump * 0.7;
+  fadeMarks(b);
+  unclip(b);
+  const mixed = mixUp(b, 0.25);
+  w.rebuild(b);
+  sfx.squish(1);
+  sfx.buzz(12);
+  if (!was && isRound(b) && !mixed && s && !s.dinged) {
+    s.dinged = true;
+    sfx.ding();
+    w.squash(b.id, 0.8);
   }
 }
 
-// ---------- Snerting ----------
-const active = new Map(); // pointerId -> ástand
-
-function newBlob(r, tub) {
-  const b = {
-    id: nextId++, color: tub.userData.color, r, lump: START_LUMP,
-    seed: Math.floor(Math.random() * 1e9), axis: [0, 1, 0],
-    pos: [tub.position.x, TUB_TOP + r * 0.7, tub.position.z],
-    quat: [0, 0, 0, 1], links: [], group: 0,
-  };
-  b.group = b.id;
-  blobs.set(b.id, b);
-  return b;
-}
-
-canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  sfx.unlock();
-  const x = e.clientX, y = e.clientY;
-  const before = snapshot();
-  const hit = pickBlob(x, y);
-  if (hit && ![...active.values()].some((s) => s.group === hit.blob.group)) {
-    startDrag(e.pointerId, hit.blob, hit.point, before, x, y);
-  } else {
-    const tub = tubAt(x, y);
-    if (!tub || tub.userData.taking) return;
-    startTake(e.pointerId, tub, before, x, y);
-  }
-  updateHint();
-});
-
-function startTake(pid, tub, before, x, y) {
-  tub.userData.taking = true;
-  const b = newBlob(MIN_R, tub);
-  rebuild(b);
-  active.set(pid, { mode: 'take', tub, id: b.id, group: b.group, before, t0: performance.now(), rBuilt: b.r, lastTick: 0, x, y });
-  sfx.stretch(0);
+// Pylsa: langi ásinn (x) liggur þvert á hreyfinguna.
+function sausageStep(b, motion) {
+  const perp = new THREE.Vector3(-motion.z, 0, motion.x).normalize();
+  setQuat(b, new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-perp.z, perp.x)));
+  const L = Math.min(5.5, (b.s[0] > 1.05 && b.s[0] >= b.s[2] ? b.s[0] : 1) * 1.14);
+  b.s = [L, 1 / Math.sqrt(L), 1 / Math.sqrt(L)];
+  b.lump *= 0.75;
+  if (b.lump < 0.015) b.lump = 0;
+  fadeMarks(b);
+  unclip(b);
+  mixUp(b, 0.15);
+  w.rebuild(b);
+  sfx.squish(0.8);
   sfx.buzz(10);
 }
 
-function startDrag(pid, b, point, before, x, y) {
-  const g = b.group;
-  moveGroup(g, 0, LIFT, 0);
-  const planeY = b.pos[1];
-  setRay(x, y);
-  const q = new THREE.Vector3();
-  raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY), q);
-  active.set(pid, {
-    mode: 'drag', id: b.id, group: g, before, planeY,
-    offset: [b.pos[0] - q.x, b.pos[2] - q.z],
-    single: members(g).length === 1,
-    acc: [0, 0], dir: null, rounded: b.lump <= 0, changed: false,
-    snapTo: null, x, y,
-  });
-  sfx.pick();
-  sfx.buzz(8);
+// Fletja: lóðrétti ásinn styttist. Klípan leggst fyrst lárétt ef hún hallar.
+function flattenStep(b, k = 0.82) {
+  const q = Q(b.quat);
+  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+  const yUp = Math.abs(new THREE.Vector3(0, 1, 0).applyQuaternion(q).y);
+  if (yUp < 0.98) setQuat(b, new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-x.z, x.x)));
+  if (b.s[1] <= 0.25) return false;
+  const ny = Math.max(0.25, b.s[1] * k);
+  const g = Math.sqrt(b.s[1] / ny);
+  b.s = [b.s[0] * g, ny, b.s[2] * g];
+  b.lump *= 0.85;
+  if (b.lump < 0.015) b.lump = 0;
+  return true;
 }
 
-// Breytir "taka"-ástandi í drátt þegar fingurinn fer upp úr dósinni.
-function finishGrowth(s) {
-  const b = blobs.get(s.id);
-  const m = meshes.get(s.id);
-  m.scale.set(1, 1, 1);
-  rebuild(b);
-  s.tub.userData.taking = false;
+function restOnFloor(b) {
+  if (w.members(b.group).length > 1) return;
+  b.pos[1] = w.floorAt(b.pos[0], b.pos[2]) + w.extentWorld(b, DOWN) * 0.9;
 }
+
+// ---------- Leirdósir: taka klípu ----------
+document.getElementById('tubs').addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.tub');
+  if (!el || el.dataset.taking) return;
+  sfx.unlock();
+  el.dataset.taking = '1';
+  const before = w.snapshot();
+  const p = w.rayPlane(e.clientX, e.clientY, TAKE_H) || new THREE.Vector3();
+  const b = w.newBlob({ color: el.dataset.color, r: MIN_R, lump: START_LUMP, pos: [p.x, TAKE_H + MIN_R * 0.7, p.z] });
+  w.rebuild(b);
+  active.set(e.pointerId, {
+    mode: 'take', el, id: b.id, group: b.group, before, t0: now(), rBuilt: b.r, lastTick: 0,
+    x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY,
+  });
+  sfx.stretch(0);
+  sfx.buzz(10);
+  setHint(false);
+});
+
+function finishGrowth(s) {
+  const b = W.blobs.get(s.id);
+  W.meshes.get(s.id).scale.set(1, 1, 1);
+  w.rebuild(b);
+  delete s.el.dataset.taking;
+}
+
+w.onFrame((t) => {
+  let any = false;
+  for (const s of active.values()) {
+    if (s.mode !== 'take') continue;
+    const b = W.blobs.get(s.id);
+    const k = clamp((t - s.t0) / 1000 / GROW_TIME, 0, 1);
+    b.r = MIN_R + (MAX_R - MIN_R) * Math.pow(k, 0.85);
+    b.pos[1] = TAKE_H + b.r * 0.7;
+    W.meshes.get(s.id).scale.setScalar(b.r / s.rBuilt);
+    w.syncMesh(b);
+    if (k < 1 && t - s.lastTick > 280) {
+      s.lastTick = t;
+      sfx.stretch(k);
+      sfx.buzz(6);
+    }
+    any = true;
+  }
+  return any;
+});
+
+// Klípa sem sleppt er í dósinni skoppar upp á borðið.
+function launchFromTub(s) {
+  const b = W.blobs.get(s.id);
+  const r = s.el.getBoundingClientRect();
+  const aim = w.rayPlane((r.left + r.right) / 2, r.top - window.innerHeight * 0.22, 0) || V(b.pos);
+  let best = [aim.x, aim.z], bestD = -1;
+  for (let i = 0; i < 16; i++) {
+    const c = [aim.x + (Math.random() * 2 - 1) * 1.6, aim.z - Math.random() * 1.6];
+    let dmin = Infinity;
+    for (const o of W.blobs.values()) if (o !== b) dmin = Math.min(dmin, Math.hypot(o.pos[0] - c[0], o.pos[2] - c[1]) - o.r);
+    if (dmin > bestD) { bestD = dmin; best = c; }
+  }
+  const from = [...b.pos];
+  const to = [best[0], w.floorAt(best[0], best[1]) + b.r * 0.9, best[1]];
+  w.busyGroups.add(b.group);
+  w.tween(440, (k) => {
+    b.pos[0] = from[0] + (to[0] - from[0]) * k;
+    b.pos[2] = from[2] + (to[2] - from[2]) * k;
+    b.pos[1] = from[1] + (to[1] - from[1]) * k + 1.3 * Math.sin(Math.PI * k);
+    w.syncMesh(b);
+  }, () => {
+    w.busyGroups.delete(b.group);
+    w.rebuild(b);
+    w.squash(b.id);
+    sfx.plop(0.3);
+    sfx.buzz(20);
+    w.commit(s.before);
+  });
+}
+
+// ---------- Snerting á borðinu ----------
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  sfx.unlock();
+  const x = e.clientX, y = e.clientY, pid = e.pointerId;
+  const before = w.snapshot();
+  const tool = ui.tool;
+  const base = { before, x, y, x0: x, y0: y, t0: now() };
+
+  if (tool === 'knife') {
+    active.set(pid, { ...base, mode: 'knife', path: [[x, y]] });
+    return;
+  }
+
+  const hit = w.pickBlob(x, y);
+  if (hit) {
+    const b = hit.blob;
+    const others = fingersOn(b.group);
+    if (tool === 'hand' && others.length === 1) { startPinch(pid, others[0], b, x, y); return; }
+    if (tool === 'hand' && others.length >= 2) { threeFingers(pid, b, others); return; }
+    if (others.length) return;
+    const st = { ...base, id: b.id, group: b.group, hit };
+    if (tool === 'hand' || tool === 'mix') active.set(pid, { ...st, mode: 'press' });
+    else if (tool === 'roller') active.set(pid, { ...st, mode: 'roller', acc: 0, changed: false });
+    else if (tool === 'pick' || tool === 'fork') active.set(pid, { ...st, mode: 'groove', cur: null, last: null, lastSound: 0, changed: false });
+    else active.set(pid, { ...st, mode: 'tap' });
+    return;
+  }
+
+  // Snúningsdiskur: allt sem stendur á honum snýst með.
+  const p = w.rayPlane(x, y, DISC.H);
+  if (p && w.onDisc(p.x, p.z)) {
+    const groups = new Set();
+    for (const b of W.blobs.values()) {
+      if (w.busyGroups.has(b.group)) continue;
+      const c = w.groupCenter(b.group);
+      if (w.onDisc(c.x, c.z)) groups.add(b.group);
+    }
+    active.set(pid, { ...base, mode: 'spin', ang: Math.atan2(p.z - DISC.z, p.x - DISC.x), groups: [...groups], turned: 0, tickAt: 0 });
+  }
+});
 
 window.addEventListener('pointermove', (e) => {
   const s = active.get(e.pointerId);
   if (!s) return;
   const x = e.clientX, y = e.clientY;
-  if (s.mode === 'take') {
-    if (!nearTub(s.tub, x, y, 1.25)) {
-      finishGrowth(s);
-      const b = blobs.get(s.id);
-      b.pos[1] = TUB_TOP + LIFT + b.r;
-      syncMesh(b);
-      setRay(x, y);
-      const q = new THREE.Vector3();
-      raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -b.pos[1]), q);
-      Object.assign(s, {
-        mode: 'drag', planeY: b.pos[1], offset: [0, 0], single: true,
-        acc: [0, 0], dir: null, rounded: false, changed: true, snapTo: null,
-      });
-      sfx.squish(0.7);
-      sfx.buzz(12);
-    }
-    s.x = x; s.y = y;
-    return;
-  }
-  dragMove(s, x, y);
-});
-
-function dragMove(s, x, y) {
-  const a = blobs.get(s.id);
-  if (!a) return;
   const sx = x - s.x, sy = y - s.y;
   s.x = x; s.y = y;
-  const old = [a.pos[0], a.pos[1], a.pos[2]];
-
-  const other = pickBlob(x, y, s.group);
-  if (other) {
-    // Klípan sest á yfirborð hinnar klípunnar þar sem fingurinn er.
-    const c = V(other.blob.pos);
-    const n = other.point.clone().sub(c).normalize();
-    const target = other.point.clone().addScaledVector(n, a.r * 0.55);
-    moveGroup(s.group, target.x - a.pos[0], target.y - a.pos[1], target.z - a.pos[2]);
-    if (s.snapTo !== other.blob.id) { sfx.pick(); sfx.buzz(6); }
-    s.snapTo = other.blob.id;
-  } else {
-    setRay(x, y);
-    const q = new THREE.Vector3();
-    if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -s.planeY), q)) return;
-    moveGroup(s.group, q.x + s.offset[0] - a.pos[0], s.planeY - a.pos[1], q.z + s.offset[1] - a.pos[2]);
-    s.snapTo = null;
+  switch (s.mode) {
+    case 'take': takeMove(s, x, y); break;
+    case 'press':
+      if (Math.hypot(x - s.x0, y - s.y0) > 10 && W.blobs.has(s.id)) { beginDrag(s, x, y); dragMove(s, x, y, 0, 0); }
+      break;
+    case 'drag': dragMove(s, x, y, sx, sy); break;
+    case 'pinch': pinchMove(s); break;
+    case 'pinchPartner': pinchMove(active.get(s.partner)); break;
+    case 'roller': rollerMove(s, x, y, sx, sy); break;
+    case 'groove': grooveMove(s, x, y); break;
+    case 'knife': s.path.push([x, y]); drawTrails(); break;
+    case 'spin': spinMove(s, x, y); break;
+    default: break;
   }
-  const dx = a.pos[0] - old[0], dz = a.pos[2] - old[2];
-  if (Math.hypot(dx, a.pos[1] - old[1], dz) > 0.005) s.changed = true;
-
-  // Rúlla: einstök klípa snýst undir fingrinum og fram og til baka hreyfing
-  // sléttir hana í kúlu.
-  if (s.single && !s.snapTo) {
-    const d = Math.hypot(dx, dz);
-    if (d > 1e-4) {
-      const axis = new THREE.Vector3(dz, 0, -dx).normalize();
-      const q = new THREE.Quaternion().setFromAxisAngle(axis, d / a.r);
-      const cur = new THREE.Quaternion(a.quat[0], a.quat[1], a.quat[2], a.quat[3]);
-      cur.premultiply(q).normalize();
-      a.quat = [cur.x, cur.y, cur.z, cur.w];
-      syncMesh(a);
-    }
-    s.acc[0] += sx; s.acc[1] += sy;
-    const al = Math.hypot(s.acc[0], s.acc[1]);
-    if (al > 14) {
-      const nd = [s.acc[0] / al, s.acc[1] / al];
-      if (s.dir && nd[0] * s.dir[0] + nd[1] * s.dir[1] < -0.4) rubbed(s, a);
-      s.dir = nd;
-      s.acc = [0, 0];
-    }
-  }
-}
-
-function rubbed(s, a) {
-  s.changed = true;
-  if (a.lump > 0) {
-    a.lump *= 0.7;
-    if (a.lump < 0.015) a.lump = 0;
-    rebuild(a);
-    sfx.squish(1);
-    sfx.buzz(12);
-    if (a.lump === 0 && !s.rounded) {
-      s.rounded = true;
-      sfx.ding();
-      squash(a.id, 0.8);
-    }
-  } else {
-    sfx.squish(0.5);
-  }
-}
+});
 
 function endPointer(e) {
   const s = active.get(e.pointerId);
   if (!s) return;
   active.delete(e.pointerId);
   const x = e.clientX, y = e.clientY;
-  if (s.mode === 'take') {
-    finishGrowth(s);
-    launchFromTub(s);
-  } else if (s.snapTo && blobs.has(s.snapTo)) {
-    stick(s);
-  } else if (tubAt(x, y)) {
-    backToTub(s, tubAt(x, y));
-  } else {
-    const g = s.group;
-    settle(g, (low) => {
-      sfx.thud();
-      if (low) squash(low.id, 0.6);
-      if (s.changed) commit(s.before);
-      else save();
-    });
+  const tap = Math.hypot(x - s.x0, y - s.y0) < 12 && now() - s.t0 < 500;
+  switch (s.mode) {
+    case 'take':
+      finishGrowth(s);
+      if (s.mode === 'take') launchFromTub(s);
+      break;
+    case 'press': if (tap) poke(s); break;
+    case 'drag': endDrag(s, x, y); break;
+    case 'pinch': { active.delete(s.partner); endPinch(s); break; }
+    case 'pinchPartner': { const p = active.get(s.partner); if (p) { active.delete(s.partner); endPinch(p); } break; }
+    case 'roller': endShapeEdit(s); break;
+    case 'groove': endGroove(s, tap); break;
+    case 'tap': if (tap) tapTool(s); break;
+    case 'knife': endKnife(s); break;
+    case 'spin': if (Math.abs(s.turned) > 0.01) w.commit(s.before); break;
+    default: break;
   }
-  updateHint();
+  setHint(W.blobs.size === 0 && active.size === 0);
 }
 window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 
-// Klípa sem sleppt er í dósinni skoppar út á borðið.
-function launchFromTub(s) {
-  const b = blobs.get(s.id);
-  let best = null, bestD = -1;
-  for (let i = 0; i < 16; i++) {
-    const cand = [s.tub.position.x + (Math.random() * 2 - 1) * 2.6, s.tub.position.z - 2.2 - Math.random() * 1.6];
-    let dmin = Infinity;
-    for (const o of blobs.values()) if (o !== b) dmin = Math.min(dmin, Math.hypot(o.pos[0] - cand[0], o.pos[2] - cand[1]) - o.r);
-    if (dmin > bestD) { bestD = dmin; best = cand; }
+// ---------- Taka: fingurinn fer upp úr dósinni ----------
+function takeMove(s, x, y) {
+  const r = s.el.getBoundingClientRect();
+  const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+  if (Math.hypot(x - cx, y - cy) > (r.width / 2) * 1.3 + 8) {
+    finishGrowth(s);
+    const b = W.blobs.get(s.id);
+    b.pos[1] = TAKE_H + LIFT + b.r;
+    const q = w.rayPlane(x, y, b.pos[1]);
+    if (q) { b.pos[0] = q.x; b.pos[2] = q.z; }
+    w.syncMesh(b);
+    Object.assign(s, dragState(b, b.pos[1], [0, 0]), { changed: true });
+    sfx.squish(0.7);
+    sfx.buzz(12);
   }
-  const from = [...b.pos];
-  const to = [best[0], b.r * 0.9, best[1]];
-  busyGroups.add(b.group);
-  tween(440, (k) => {
-    b.pos[0] = from[0] + (to[0] - from[0]) * k;
-    b.pos[2] = from[2] + (to[2] - from[2]) * k;
-    b.pos[1] = from[1] + (to[1] - from[1]) * k + 1.3 * Math.sin(Math.PI * k);
-    syncMesh(b);
-  }, () => {
-    busyGroups.delete(b.group);
-    rebuild(b);
-    squash(b.id);
-    sfx.plop(0.3);
-    sfx.buzz(20);
-    commit(s.before);
+}
+
+// ---------- Draga, rúlla, festa, hrista af ----------
+function dragState(b, planeY, offset) {
+  return {
+    mode: 'drag', id: b.id, group: b.group, planeY, offset,
+    single: w.members(b.group).length === 1,
+    acc: [0, 0], dir: null, axis: null, run: 0, straightRev: 0, turn: 0,
+    shake: [], lastSX: 0, lastSY: 0, lastT: now(), snapTo: null, dinged: false,
+  };
+}
+
+function beginDrag(s, x, y) {
+  const b = W.blobs.get(s.id);
+  w.moveGroup(b.group, 0, LIFT, 0);
+  const q = w.rayPlane(x, y, b.pos[1]) || V(b.pos);
+  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: false });
+  sfx.pick();
+  sfx.buzz(8);
+}
+
+// Snýr flatri eða langri klípu svo hún leggist upp að yfirborðinu (t.d. augabrún).
+function alignTo(b, n) {
+  if (Math.abs(b.s[0] - b.s[1]) < 0.15 && Math.abs(b.s[1] - b.s[2]) < 0.15) return;
+  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(Q(b.quat));
+  if (Math.abs(n.y) < 0.9) {
+    // Á hlið: liggur lárétt, eins og augabrún eða handleggur.
+    const h = new THREE.Vector3().crossVectors(UP, n).normalize();
+    x.copy(h.multiplyScalar(Math.sign(x.dot(h)) || 1));
+  } else {
+    x.addScaledVector(n, -x.dot(n));
+    if (x.lengthSq() < 1e-4) x.set(1, 0, 0).addScaledVector(n, -n.x);
+  }
+  x.normalize();
+  const z = new THREE.Vector3().crossVectors(x, n).normalize();
+  setQuat(b, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n, z)));
+}
+
+function dragMove(s, x, y, sx, sy) {
+  const a = W.blobs.get(s.id);
+  if (!a) return;
+  const old = [...a.pos];
+
+  // Hrista: þrjár stefnubreytingar (minnst 25 px hver sveifla) innan 0,9 sek.
+  // losa klípuna af leirhlutnum.
+  if (!s.single && ui.tool === 'hand') {
+    const t = now();
+    for (const [v, key] of [[sx, 'lastSX'], [sy, 'lastSY']]) {
+      if (!v) continue;
+      const run = s[key];
+      if (Math.sign(v) === Math.sign(run) || !run) s[key] = run + v;
+      else {
+        if (Math.abs(run) > 25) s.shake.push(t);
+        s[key] = v;
+      }
+    }
+    s.shake = s.shake.filter((ts) => t - ts < 900);
+    if (s.shake.length >= 3) detach(s);
+  }
+
+  const other = w.pickBlob(x, y, s.group, 20);
+  if (other) {
+    const ob = other.blob;
+    const h = w.hitBlob(ob, x, y);
+    const p = h ? h.point : other.point;
+    const n = h ? h.normal.normalize() : other.point.clone().sub(V(ob.pos)).normalize();
+    if (s.single) alignTo(a, n);
+    const ext = w.extentWorld(a, n.clone().negate());
+    const target = p.clone().addScaledVector(n, ext * 0.55);
+    w.moveGroup(s.group, target.x - a.pos[0], target.y - a.pos[1], target.z - a.pos[2]);
+    if (s.snapTo !== ob.id) { sfx.pick(); sfx.buzz(6); }
+    s.snapTo = ob.id;
+  } else {
+    const q = w.rayPlane(x, y, s.planeY);
+    if (!q) return;
+    w.moveGroup(s.group, q.x + s.offset[0] - a.pos[0], s.planeY - a.pos[1], q.z + s.offset[1] - a.pos[2]);
+    s.snapTo = null;
+  }
+  const mv = new THREE.Vector3(a.pos[0] - old[0], 0, a.pos[2] - old[2]);
+  if (Math.hypot(mv.x, a.pos[1] - old[1], mv.z) > 0.005) s.changed = true;
+  if (s.single && !s.snapTo) roll(s, a, mv, sx, sy);
+}
+
+// Rúllun: hringhreyfing gerir kúlu, bein hreyfing fram og til baka gerir pylsu.
+function roll(s, a, mv, sx, sy) {
+  const d = mv.length();
+  if (d > 1e-4) {
+    const long = a.s[0] > 1.3 && a.s[0] > a.s[2] * 1.2;
+    let axis, ang;
+    if (long) {
+      axis = new THREE.Vector3(1, 0, 0).applyQuaternion(Q(a.quat));
+      const across = mv.clone().addScaledVector(axis, -mv.dot(axis));
+      ang = across.length() / (a.r * a.s[1]);
+      if (new THREE.Vector3().crossVectors(UP, across).dot(axis) < 0) ang = -ang;
+    } else {
+      axis = new THREE.Vector3(mv.z, 0, -mv.x).normalize();
+      ang = d / a.r;
+    }
+    setQuat(a, Q(a.quat).premultiply(new THREE.Quaternion().setFromAxisAngle(axis, ang)).normalize());
+  }
+  s.acc[0] += sx; s.acc[1] += sy;
+  const al = Math.hypot(s.acc[0], s.acc[1]);
+  if (al < 14) return;
+  const nd = [s.acc[0] / al, s.acc[1] / al];
+  const world = d > 1e-6 ? mv.clone().normalize() : null;
+  s.acc = [0, 0];
+  if (!s.dir) { s.dir = nd; s.axis = nd; s.run = 1; return; }
+  const dot = nd[0] * s.dir[0] + nd[1] * s.dir[1];
+  const turn = Math.atan2(s.dir[0] * nd[1] - s.dir[1] * nd[0], dot);
+  const collinear = Math.abs(nd[0] * s.axis[0] + nd[1] * s.axis[1]) > 0.85;
+  if (collinear) s.run++; else { s.axis = nd; s.run = 1; s.straightRev = 0; }
+  if (dot < -0.4) {
+    s.turn = 0;
+    if (collinear && s.run >= 3) {
+      s.straightRev++;
+      if (s.straightRev >= 2 && world) sausageStep(a, world);
+    } else {
+      ballStep(a, s);
+    }
+  } else if (Math.abs(turn) < 1.3) {
+    s.turn = !s.turn || Math.sign(turn) === Math.sign(s.turn) ? s.turn + turn : turn;
+    if (Math.abs(s.turn) >= Math.PI * 2) { s.turn = 0; ballStep(a, s); }
+  }
+  s.dir = nd;
+}
+
+function detach(s) {
+  const a = W.blobs.get(s.id);
+  const partners = a.links.map((id) => W.blobs.get(id)).filter(Boolean);
+  for (const o of partners) o.links = o.links.filter((id) => id !== a.id);
+  a.links = [];
+  w.regroup();
+  for (const g of new Set(partners.map((o) => o.group))) w.settle(g);
+  s.group = a.group;
+  s.single = true;
+  s.shake = [];
+  s.snapTo = null;
+  s.changed = true;
+  w.rebuild(a);
+  sfx.unstick();
+  sfx.buzz(25);
+}
+
+function endDrag(s, x, y) {
+  const a = W.blobs.get(s.id);
+  if (!a) return;
+  const target = s.snapTo && W.blobs.get(s.snapTo);
+  if (target) {
+    if (ui.tool === 'mix' && s.single && w.members(target.group).length === 1) merge(s, a, target);
+    else stick(s, a, target);
+    return;
+  }
+  const tub = tubAt(x, y, 1.1);
+  if (tub) { backToTub(s, tub); return; }
+  if (overShelf(x, y)) { toShelf(s); return; }
+  w.settle(s.group, (low) => {
+    sfx.thud();
+    if (low) w.squash(low.id, 0.6);
+    if (s.changed) w.commit(s.before);
+    else w.save();
   });
 }
 
-function stick(s) {
-  const a = blobs.get(s.id);
-  const b = blobs.get(s.snapTo);
+function stick(s, a, b) {
   a.links.push(b.id);
   b.links.push(a.id);
-  const from = a.group;
-  for (const m of members(from)) m.group = b.group;
-  for (const m of members(b.group)) rebuild(m);
-  squash(a.id, 1.1);
-  squash(b.id, 0.5);
+  for (const m of w.members(a.group)) m.group = b.group;
+  rebuildGroup(b.group);
+  w.squash(a.id, 1.1);
+  w.squash(b.id, 0.5);
   sfx.plop(Math.min(1, a.r / MAX_R));
   sfx.buzz(30);
-  settle(b.group, () => commit(s.before));
+  w.settle(b.group, () => w.commit(s.before));
 }
 
-function backToTub(s, tub) {
-  const ms = members(s.group);
-  const target = new THREE.Vector3(tub.position.x, TUB_TOP, tub.position.z);
+// Blanda: tvær klípur hnoðaðar í eina, marmaralitaða.
+function merge(s, a, b) {
+  const va = a.r ** 3, vb = b.r ** 3, tot = va + vb;
+  const cols = new Map();
+  for (const { c, f } of a.colors) cols.set(c, (cols.get(c) || 0) + (f * va) / tot);
+  for (const { c, f } of b.colors) cols.set(c, (cols.get(c) || 0) + (f * vb) / tot);
+  let list = [...cols.entries()].map(([c, f]) => ({ c, f })).sort((p, q) => q.f - p.f).slice(0, 4);
+  const sum = list.reduce((t, v) => t + v.f, 0);
+  list = list.map((v) => ({ c: v.c, f: v.f / sum }));
+  b.colors = list;
+  b.mix = list.length > 1 ? Math.min(a.mix, b.mix) * 0.5 : 0;
+  b.r = Math.cbrt(tot);
+  b.s = [1, 1, 1];
+  b.lump = Math.max(b.lump, 0.12);
+  b.marks = [];
+  b.clips = [];
+  w.removeBlob(a.id);
+  restOnFloor(b);
+  w.rebuild(b);
+  w.squash(b.id, 1.2);
+  sfx.squish(1);
+  sfx.plop(0.6);
+  sfx.buzz(30);
+  w.settle(b.group, () => w.commit(s.before));
+}
+
+function animateAway(s, pt, done) {
+  const ms = w.members(s.group);
+  const target = w.rayPlane(pt[0], pt[1], TAKE_H) || V(ms[0].pos);
   const start = ms.map((b) => [...b.pos]);
-  busyGroups.add(s.group);
-  tween(300, (k) => {
+  w.busyGroups.add(s.group);
+  w.tween(300, (k) => {
     const e = k * k;
     ms.forEach((b, i) => {
       b.pos[0] = start[i][0] + (target.x - start[i][0]) * e;
       b.pos[1] = start[i][1] + (target.y - start[i][1]) * e;
       b.pos[2] = start[i][2] + (target.z - start[i][2]) * e;
-      syncMesh(b);
-      meshes.get(b.id).scale.setScalar(1 - 0.85 * e);
+      w.syncMesh(b);
+      W.meshes.get(b.id).scale.setScalar(1 - 0.85 * e);
     });
   }, () => {
-    busyGroups.delete(s.group);
-    for (const b of ms) removeBlob(b.id);
-    for (const o of blobs.values()) {
-      const before = o.links.length;
-      o.links = o.links.filter((id) => blobs.has(id));
-      if (o.links.length !== before) rebuild(o);
-    }
-    sfx.popIn();
-    sfx.buzz(15);
-    commit(s.before);
-    requestRender();
+    w.busyGroups.delete(s.group);
+    for (const b of ms) w.removeBlob(b.id);
+    for (const o of W.blobs.values()) w.markDirty(o);
+    done();
   });
 }
 
-// ---------- Teikning ----------
-let needsRender = true;
-function requestRender() { needsRender = true; }
+function backToTub(s, el) {
+  const r = el.getBoundingClientRect();
+  animateAway(s, [(r.left + r.right) / 2, (r.top + r.bottom) / 2], () => {
+    sfx.popIn();
+    sfx.buzz(15);
+    w.commit(s.before);
+  });
+}
 
-function frame(now) {
-  requestAnimationFrame(frame);
-  // Klípan stækkar meðan haldið er í dósinni.
-  for (const s of active.values()) {
-    if (s.mode !== 'take') continue;
-    const b = blobs.get(s.id);
-    const k = Math.min(1, Math.max(0, (now - s.t0) / 1000 / GROW_TIME));
-    b.r = MIN_R + (MAX_R - MIN_R) * Math.pow(k, 0.85);
-    b.pos[1] = TUB_TOP + b.r * 0.7;
-    const m = meshes.get(s.id);
-    m.scale.setScalar(b.r / s.rBuilt);
-    syncMesh(b);
-    if (k < 1 && now - s.lastTick > 280) {
-      s.lastTick = now;
-      sfx.stretch(k);
-      sfx.buzz(6);
-    }
-    needsRender = true;
+// ---------- Hillan ----------
+function toShelf(s) {
+  const ms = w.members(s.group);
+  const c = w.groupCenter(s.group);
+  let bottom = Infinity;
+  for (const b of ms) bottom = Math.min(bottom, b.pos[1] - w.extentWorld(b, DOWN));
+  const rel = ms.map((b) => ({ ...JSON.parse(JSON.stringify(b)), pos: [b.pos[0] - c.x, b.pos[1] - bottom, b.pos[2] - c.z] }));
+  addToShelf({ thumb: w.thumbnail(s.group), blobs: rel });
+  animateAway(s, [s.x, 20], () => {
+    sfx.popIn();
+    sfx.buzz(15);
+    w.commit(s.before);
+  });
+}
+
+function fromShelf(e, item) {
+  sfx.unlock();
+  const before = w.snapshot();
+  const p = w.rayPlane(e.clientX, e.clientY + 60, LIFT) || new THREE.Vector3();
+  const idMap = new Map();
+  for (const o of item.blobs) idMap.set(o.id, W.nextId++);
+  const g = Math.min(...idMap.values());
+  let grab = null, best = Infinity;
+  for (const o of item.blobs) {
+    const b = JSON.parse(JSON.stringify(o));
+    b.id = idMap.get(o.id);
+    b.links = o.links.filter((id) => idMap.has(id)).map((id) => idMap.get(id));
+    b.group = g;
+    b.pos = [p.x + o.pos[0], LIFT + o.pos[1], p.z + o.pos[2]];
+    W.blobs.set(b.id, b);
+    const d = Math.hypot(o.pos[0], o.pos[2]);
+    if (d < best) { best = d; grab = b; }
   }
-  if (tweens.length) {
-    for (let i = tweens.length - 1; i >= 0; i--) {
-      const tw = tweens[i];
-      const k = Math.min(1, (now - tw.t0) / tw.dur);
-      tw.fn(k);
-      if (k >= 1) {
-        tweens.splice(i, 1);
-        if (tw.done) tw.done();
-      }
-    }
-    needsRender = true;
-  }
-  if (needsRender) {
-    needsRender = false;
-    renderer.render(scene, camera);
+  rebuildGroup(g);
+  const st = dragState(grab, grab.pos[1], [grab.pos[0] - p.x, grab.pos[2] - p.z]);
+  active.set(e.pointerId, { ...st, before, changed: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: now() });
+  sfx.pick();
+  sfx.buzz(10);
+}
+
+// ---------- Pota, klípa út odd, fletja með þremur fingrum ----------
+function poke(s) {
+  const b = W.blobs.get(s.id);
+  if (!b) return;
+  const h = w.hitBlob(b, s.x0, s.y0);
+  const local = h ? h.local : W.meshes.get(b.id).worldToLocal(s.hit.point.clone());
+  const size = b.r * Math.min(...b.s);
+  b.marks.push({ type: 'dent', d: paramDir(b, local.toArray()), depth: Math.min(0.12, 0.3 * size), rad: 0.32 });
+  w.rebuild(b);
+  w.squash(b.id, 0.3);
+  sfx.poke();
+  sfx.buzz(15);
+  w.commit(s.before);
+}
+
+function startPinch(pid, first, b, x, y) {
+  const mx = (x + first.x) / 2, my = (y + first.y) / 2;
+  const h = w.hitBlob(b, mx, my) || w.hitBlob(b, x, y) || w.hitBlob(b, first.x, first.y);
+  if (!h) return;
+  const firstId = [...active.entries()].find(([, v]) => v === first)[0];
+  const mark = { type: 'pull', d: paramDir(b, h.local.toArray()), amt: 0, rad: 0.5 };
+  b.marks.push(mark);
+  active.set(pid, {
+    mode: 'pinch', id: b.id, group: b.group, before: first.before, partner: firstId,
+    mark, startDist: Math.max(30, Math.hypot(x - first.x, y - first.y)), wasLifted: first.mode === 'drag',
+    x, y, x0: x, y0: y, t0: now(),
+  });
+  first.mode = 'pinchPartner';
+  first.partner = pid;
+  sfx.stretch(0.2);
+}
+
+function pinchMove(p) {
+  if (!p) return;
+  const f = active.get(p.partner);
+  const b = W.blobs.get(p.id);
+  if (!f || !b) return;
+  const k = clamp((p.startDist - Math.hypot(p.x - f.x, p.y - f.y)) / p.startDist, 0, 1);
+  const amt = k * 0.6 * b.r;
+  if (Math.abs(amt - p.mark.amt) > 0.01) {
+    if (amt > p.mark.amt + 0.04) { sfx.stretch(k); sfx.buzz(5); }
+    p.mark.amt = amt;
+    w.markDirty(b);
   }
 }
 
-// ---------- Ræsing ----------
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+function endPinch(p) {
+  const b = W.blobs.get(p.id);
+  if (!b) return;
+  const pulled = p.mark.amt >= 0.01;
+  if (!pulled) b.marks = b.marks.filter((m) => m !== p.mark);
+  else { sfx.squish(0.6); sfx.buzz(15); }
+  w.rebuild(b);
+  w.settle(b.group, () => { if (pulled || p.wasLifted) w.commit(p.before); });
+}
+
+function threeFingers(pid, b, others) {
+  const before = others[0].before;
+  for (const o of others) o.mode = 'none';
+  active.set(pid, { mode: 'none', group: b.group, x0: 0, y0: 0, t0: now() });
+  flattenStep(b, 0.6);
+  restOnFloor(b);
+  rebuildGroup(b.group);
+  w.squash(b.id, 1.2);
+  sfx.thud();
+  sfx.buzz(30);
+  w.settle(b.group, () => w.commit(before));
+}
+
+// ---------- Kökukefli ----------
+function rollerMove(s, x, y, sx, sy) {
+  const b = W.blobs.get(s.id);
+  if (!b || !w.hitBlob(b, x, y)) return;
+  s.acc += Math.hypot(sx, sy);
+  if (s.acc < 36) return;
+  s.acc = 0;
+  if (!flattenStep(b)) return;
+  s.changed = true;
+  restOnFloor(b);
+  rebuildGroup(b.group);
+  sfx.squish(0.6);
+  sfx.buzz(8);
+}
+
+function endShapeEdit(s) {
+  if (s.changed) w.settle(s.group, () => w.commit(s.before));
+}
+
+// ---------- Tannstöngull og gaffall ----------
+function grooveMove(s, x, y) {
+  const b = W.blobs.get(s.id);
+  if (!b) return;
+  const h = w.hitBlob(b, x, y);
+  if (!h) { s.last = null; s.cur = null; return; }
+  const P = h.local;
+  if (!s.last) { s.last = P.clone(); return; }
+  const D = P.clone().sub(s.last);
+  if (D.length() < 0.03) return;
+  const fork = ui.tool === 'fork';
+  const offs = fork ? [-0.08, 0, 0.08] : [0];
+  const side = new THREE.Vector3().crossVectors(h.localNormal, D).normalize();
+  if (!s.cur || s.cur[0].pts.length > 160) {
+    s.cur = offs.map((o) => ({
+      type: 'groove', depth: fork ? 0.028 : 0.04, rad: (fork ? 0.042 : 0.055) / b.r,
+      pts: [paramDir(b, s.last.clone().addScaledVector(side, o).toArray())],
+    }));
+    b.marks.push(...s.cur);
+  }
+  offs.forEach((o, i) => s.cur[i].pts.push(paramDir(b, P.clone().addScaledVector(side, o).toArray())));
+  s.last = P.clone();
+  s.changed = true;
+  w.markDirty(b);
+  const t = now();
+  if (t - s.lastSound > 90) { s.lastSound = t; sfx.scratch(); sfx.buzz(4); }
+}
+
+function endGroove(s, tap) {
+  const b = W.blobs.get(s.id);
+  if (!b) return;
+  if (tap && !s.changed) {
+    // Tannstöngull potar lítið gat; gaffall þrjú.
+    const h = w.hitBlob(b, s.x0, s.y0);
+    if (!h) return;
+    let side = new THREE.Vector3().crossVectors(h.localNormal, new THREE.Vector3(0, 0, 1));
+    if (side.lengthSq() < 0.05) side = new THREE.Vector3(1, 0, 0);
+    side.normalize();
+    for (const o of ui.tool === 'fork' ? [-0.08, 0, 0.08] : [0]) {
+      b.marks.push({ type: 'dent', d: paramDir(b, h.local.clone().addScaledVector(side, o).toArray()), depth: 0.04, rad: 0.06 / b.r });
+    }
+    w.rebuild(b);
+    sfx.poke();
+    sfx.buzz(10);
+    w.commit(s.before);
+    return;
+  }
+  if (s.changed) { w.rebuild(b); w.commit(s.before); }
+}
+
+// ---------- Stimplar og augnastimpill ----------
+function shapePoints(kind) {
+  const pts = [];
+  if (kind === 'star') {
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.45 : 1;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+  } else if (kind === 'heart') {
+    for (let i = 0; i <= 32; i++) {
+      const t = (i / 32) * Math.PI * 2;
+      pts.push([(16 * Math.sin(t) ** 3) / 17, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17 + 0.1]);
+    }
+  } else {
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      pts.push([Math.cos(a) * 0.9, Math.sin(a) * 0.9]);
+    }
+  }
+  return pts;
+}
+
+function tapTool(s) {
+  const b = W.blobs.get(s.id);
+  if (!b) return;
+  const h = w.hitBlob(b, s.x0, s.y0);
+  if (!h) return;
+  if (ui.tool === 'stamp') {
+    const N = h.localNormal.clone().normalize();
+    const T = new THREE.Vector3().crossVectors(N, Math.abs(N.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0)).normalize();
+    const B = new THREE.Vector3().crossVectors(N, T);
+    const R = clamp(0.4 * b.r * Math.min(...b.s), 0.07, 0.24);
+    const pts = shapePoints(ui.stamp).map(([u, v]) => paramDir(b, h.local.clone().addScaledVector(T, u * R).addScaledVector(B, v * R).toArray()));
+    b.marks.push({ type: 'groove', pts, depth: 0.03, rad: 0.04 / b.r });
+    w.rebuild(b);
+    w.squash(b.id, 0.4);
+    sfx.stamp();
+    sfx.buzz(20);
+    w.commit(s.before);
+  } else if (ui.tool === 'eyes') {
+    const n = h.normal.normalize();
+    const eyeR = clamp(0.3 * b.r * Math.min(...b.s), 0.07, 0.2);
+    const wp = h.point.clone().addScaledVector(n, eyeR * 0.5);
+    const white = w.newBlob({ color: EYE_WHITE, r: eyeR, pos: wp.toArray() });
+    const pupil = w.newBlob({ color: EYE_BLACK, r: eyeR * 0.48, pos: wp.clone().addScaledVector(n, eyeR * 0.78).toArray() });
+    white.links.push(b.id, pupil.id);
+    b.links.push(white.id);
+    pupil.links.push(white.id);
+    white.group = pupil.group = b.group;
+    rebuildGroup(b.group);
+    w.squash(white.id, 1);
+    sfx.plop(0.2);
+    setTimeout(() => sfx.plop(0.05), 90);
+    sfx.buzz(20);
+    w.commit(s.before);
+  }
+}
+
+// ---------- Leirhnífur ----------
+const trails = [];
+function drawTrails() {
+  const t = now();
+  fxc.clearRect(0, 0, fx.width, fx.height);
+  const dpr = fx.width / window.innerWidth;
+  const live = [...active.values()].filter((s) => s.mode === 'knife').map((s) => ({ path: s.path, a: 1 }));
+  const fading = trails.map((tr) => ({ path: tr.path, a: 1 - (t - tr.t) / 400 }));
+  for (const { path, a } of [...live, ...fading]) {
+    if (a <= 0 || path.length < 2) continue;
+    fxc.strokeStyle = `rgba(255,255,255,${0.85 * a})`;
+    fxc.lineWidth = 7 * dpr;
+    fxc.lineCap = fxc.lineJoin = 'round';
+    fxc.beginPath();
+    path.forEach(([x, y], i) => (i ? fxc.lineTo(x * dpr, y * dpr) : fxc.moveTo(x * dpr, y * dpr)));
+    fxc.stroke();
+  }
+  for (let i = trails.length - 1; i >= 0; i--) if (t - trails[i].t > 400) trails.splice(i, 1);
+}
+w.onFrame(() => { if (trails.length) drawTrails(); return false; });
+
+function distToPath(path, px, py) {
+  let best = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, ay] = path[i - 1], [bx, by] = path[i];
+    const abx = bx - ax, aby = by - ay, l = abx * abx + aby * aby;
+    const t = l ? clamp(((px - ax) * abx + (py - ay) * aby) / l, 0, 1) : 0;
+    best = Math.min(best, Math.hypot(px - ax - abx * t, py - ay - aby * t));
+  }
+  return best;
+}
+
+function endKnife(s) {
+  trails.push({ path: s.path, t: now() });
+  const path = s.path;
+  if (path.length < 2) return;
+  let changed = false;
+  for (const b of [...W.blobs.values()]) {
+    if (w.busyGroups.has(b.group)) continue;
+    const c = V(b.pos);
+    const sc = w.toScreen(c);
+    const rs = w.screenRadius(c, b.r * Math.max(...b.s));
+    const dmin = distToPath(path, sc.x, sc.y);
+    if (dmin > rs) continue;
+    const [ax, ay] = path[0], [bx, by] = path[path.length - 1];
+    const outside = Math.hypot(ax - sc.x, ay - sc.y) > rs && Math.hypot(bx - sc.x, by - sc.y) > rs;
+    if (outside && dmin < rs * 0.75 && w.members(b.group).length === 1) {
+      cutBlob(b, path);
+      changed = true;
+      continue;
+    }
+    // Annars: djúp, mjó rás (t.d. munnur).
+    const pts = [];
+    for (const [px, py] of path) {
+      const h = w.hitBlob(b, px, py);
+      if (h) pts.push(paramDir(b, h.local.toArray()));
+    }
+    if (pts.length >= 2) {
+      b.marks.push({ type: 'groove', pts, depth: Math.min(0.07, 0.2 * b.r), rad: 0.035 / b.r });
+      w.rebuild(b);
+      changed = true;
+    }
+  }
+  if (changed) {
+    sfx.cut();
+    sfx.buzz(25);
+    w.commit(s.before);
+  }
+}
+
+function cutBlob(b, path) {
+  const p0 = w.rayPlane(path[0][0], path[0][1], b.pos[1]);
+  const p1 = w.rayPlane(path[path.length - 1][0], path[path.length - 1][1], b.pos[1]);
+  if (!p0 || !p1) return;
+  const D = p1.clone().sub(p0).setY(0).normalize();
+  const Nw = new THREE.Vector3(-D.z, 0, D.x);
+  const C = V(b.pos);
+  const ext = w.extentWorld(b, Nw);
+  const o = clamp(p0.clone().sub(C).dot(Nw), -0.5 * ext, 0.5 * ext);
+  const nl = Nw.clone().applyQuaternion(Q(b.quat).invert());
+  const half = w.newBlob({ color: '#ffffff', r: b.r, pos: b.pos, quat: b.quat });
+  const copy = JSON.parse(JSON.stringify(b));
+  Object.assign(half, {
+    colors: copy.colors, mix: copy.mix, s: copy.s, lump: copy.lump, seed: copy.seed, axis: copy.axis, marks: copy.marks, clips: copy.clips,
+  });
+  b.clips.push({ u: nl.toArray(), t: o });
+  half.clips.push({ u: nl.clone().negate().toArray(), t: -o });
+  const from = [...b.pos];
+  w.rebuild(b);
+  w.rebuild(half);
+  w.busyGroups.add(b.group);
+  w.busyGroups.add(half.group);
+  w.tween(220, (k) => {
+    const e = 1 - (1 - k) ** 2;
+    for (const [x, sg] of [[b, -1], [half, 1]]) {
+      x.pos[0] = from[0] + Nw.x * 0.14 * e * sg;
+      x.pos[2] = from[2] + Nw.z * 0.14 * e * sg;
+      w.syncMesh(x);
+    }
+  }, () => {
+    w.busyGroups.delete(b.group);
+    w.busyGroups.delete(half.group);
+    w.settle(b.group);
+    w.settle(half.group);
+  });
+}
+
+// ---------- Snúningsdiskur ----------
+function spinMove(s, x, y) {
+  const p = w.rayPlane(x, y, DISC.H);
+  if (!p) return;
+  const a = Math.atan2(p.z - DISC.z, p.x - DISC.x);
+  let d = a - s.ang;
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  s.ang = a;
+  const theta = -d;
+  w.disc.rotation.y += theta;
+  for (const g of s.groups) w.rotateGroup(g, theta, DISC.x, DISC.z);
+  s.turned += theta;
+  if (Math.abs(s.turned - s.tickAt) > 0.4) { s.tickAt = s.turned; sfx.tick(); }
+  w.requestRender();
+}
+
+// ---------- Afturkall og ræsing ----------
+undoBtn.addEventListener('click', () => {
+  sfx.unlock();
+  if (active.size || w.tweening()) return;
+  if (w.undo()) {
+    renderTubs(W.custom);
+    sfx.whoosh();
+    sfx.buzz(15);
+  }
+});
+
+w.onChange(() => {
+  undoBtn.disabled = !w.canUndo();
+  setHint(W.blobs.size === 0 && active.size === 0);
+});
+
+function layout() {
+  w.layoutCamera();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fx.width = window.innerWidth * dpr;
+  fx.height = window.innerHeight * dpr;
+}
+window.addEventListener('resize', layout);
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 layout();
-try {
-  const saved = localStorage.getItem(SAVE_KEY);
-  if (saved) restore(saved);
-} catch { /* byrjum á auðu borði */ }
-updateHint();
-requestAnimationFrame(frame);
+w.load();
+renderTubs(W.custom);
+renderTools(() => sfx.unlock());
+renderShelf(fromShelf);
+setHint(W.blobs.size === 0);
+w.start();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 // Fyrir prófanir.
-window.__klipa = { blobs: () => [...blobs.values()], snapshot, tubScreen: (i = 0) => tubScreen(tubs[i]), screenOf: (id) => toScreen(V(blobs.get(id).pos)) };
+window.__klipa = {
+  W, ui, active,
+  blobs: () => [...W.blobs.values()],
+  screenOf: (id) => w.toScreen(V(W.blobs.get(id).pos)),
+  discScreen: () => w.toScreen(new THREE.Vector3(DISC.x, DISC.H, DISC.z)),
+};

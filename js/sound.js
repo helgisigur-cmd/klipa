@@ -106,3 +106,38 @@ export function pick() {
 export function buzz(ms) {
   try { if (navigator.vibrate) navigator.vibrate(ms); } catch { /* ekki öll tæki */ }
 }
+
+/** Tannstöngull eða gaffall dregur rás. */
+export function scratch() {
+  const f = 1800 + Math.random() * 1200;
+  noiseBurst({ f0: f, f1: f * 0.8, q: 3, peak: 0.07, a: 0.01, d: 0.07 });
+}
+
+/** Leirhnífur sker. */
+export function cut() {
+  noiseBurst({ f0: 3000, f1: 900, q: 1.5, peak: 0.18, a: 0.01, d: 0.16 });
+  tone({ f0: 260, f1: 130, peak: 0.15, d: 0.08, delay: 0.05 });
+}
+
+/** Pota hola. */
+export function poke() {
+  tone({ f0: 300, f1: 140, peak: 0.25, d: 0.08 });
+  noiseBurst({ f0: 700, f1: 300, type: 'lowpass', peak: 0.12, d: 0.05 });
+}
+
+/** Stimpill. */
+export function stamp() {
+  tone({ f0: 200, f1: 90, peak: 0.3, d: 0.09 });
+  noiseBurst({ f0: 1200, f1: 500, q: 1, peak: 0.12, d: 0.06, delay: 0.02 });
+}
+
+/** Klípa losnar af leirhlut. */
+export function unstick() {
+  tone({ f0: 180, f1: 420, peak: 0.3, d: 0.1 });
+  noiseBurst({ f0: 800, f1: 1600, q: 2, peak: 0.12, d: 0.08 });
+}
+
+/** Snúningsdiskur. */
+export function tick() {
+  tone({ f0: 1400, f1: 1300, peak: 0.05, d: 0.03 });
+}
