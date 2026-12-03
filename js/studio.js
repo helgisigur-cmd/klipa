@@ -5,6 +5,7 @@ import * as sfx from './sound.js';
 import * as R from './rig.js';
 import * as F from './faces.js';
 import * as voice from './voice.js';
+import * as settings from './settings.js';
 
 const KEY = 'klipa.myndaver';
 const FILMS_KEY = 'klipa.myndir';
@@ -394,6 +395,7 @@ function deleteFrame(i) {
 
 function shoot() {
   if (playing || !S.actors.length) return;
+  if (S.frames.length >= settings.level().maxFrames) { sfx.buzz(120); return; }
   pushUndo();
   const f = currentFrame();
   if (cursor === null) S.frames.push(f);
@@ -701,7 +703,7 @@ export function addActor(e, item) {
   const p = w.rayPlane(e.clientX, e.clientY + 140, 0) || new THREE.Vector3();
   const a = {
     id: S.nextActor++, blobs: JSON.parse(JSON.stringify(item.blobs)),
-    rig: item.rig && item.rig.pushed ? JSON.parse(JSON.stringify(item.rig)) : null,
+    rig: item.rig && item.rig.pushed ? JSON.parse(JSON.stringify(item.rig)) : autoRig(item.blobs),
     x: clamp(p.x, -BOUNDS.x, BOUNDS.x), y: 0, z: clamp(p.z, BOUNDS.zMin, BOUNDS.zMax), ry: 0, rz: 0, sq: 1,
   };
   S.actors.push(a);
@@ -713,6 +715,16 @@ export function addActor(e, item) {
   save();
   sfx.plop(0.4);
   sfx.buzz(15);
+}
+
+// Litla borðið: leirkarlar fá einfalda grind sjálfkrafa svo töfrahreyfingin hreyfi fæturna.
+function autoRig(blobs) {
+  if (!settings.level().autoRig || blobs.length < 3) return null;
+  const { min, max } = R.figureBox(blobs);
+  if (max[1] < 1.0 * Math.max(max[0] - min[0], max[2] - min[2])) return null;
+  const rig = R.fitRig('karl', blobs);
+  rig.pushed = true;
+  return rig;
 }
 
 function removeActor(a) {

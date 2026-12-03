@@ -72,9 +72,12 @@ function toolSvg(t) {
   const key = t === 'stamp' ? `stamp_${ui.stamp}` : t;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key]}</svg>`;
 }
-export function renderTools(onPick) {
+let lastPick = () => {};
+export function renderTools(onPick = lastPick, allowed = TOOLS) {
+  lastPick = onPick;
+  if (!allowed.includes(ui.tool)) ui.tool = 'hand';
   toolsEl.textContent = '';
-  for (const t of TOOLS) {
+  for (const t of TOOLS.filter((x) => allowed.includes(x))) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tool';
@@ -92,7 +95,7 @@ export function renderTools(onPick) {
     });
     toolsEl.appendChild(b);
   }
-  toolsEl.children[0].classList.add('on');
+  for (const o of toolsEl.children) o.classList.toggle('on', o.dataset.tool === ui.tool);
 }
 
 // ---------- Hillan ----------

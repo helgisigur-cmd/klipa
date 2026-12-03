@@ -3,6 +3,7 @@
 import * as studio from './studio.js';
 import * as sfx from './sound.js';
 import { audio } from './sound.js';
+import { openGate, closeGate } from './gate.js';
 
 const $ = (id) => document.getElementById(id);
 let goStudio = () => {};
@@ -98,61 +99,6 @@ function finishExport() {
   setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 600);
 }
 
-// ---------- Foreldrahlið ----------
-// Fullorðinn heldur þremur fingrum á skjánum í 3 sekúndur og leysir svo dæmi.
-let gateDone = null;
-const gateTouches = new Set();
-let gateTimer = null;
-function openGate(done) {
-  gateDone = done;
-  const g = $('gate');
-  g.hidden = false;
-  g.classList.remove('step2');
-  gateTouches.clear();
-  $('gate-ring').style.setProperty('--p', 0);
-}
-function closeGate() {
-  $('gate').hidden = true;
-  clearInterval(gateTimer);
-  gateTimer = null;
-  gateDone = null;
-}
-function gateStep2() {
-  const g = $('gate');
-  g.classList.add('step2');
-  const a = 3 + Math.floor(Math.random() * 7), b = 3 + Math.floor(Math.random() * 7);
-  const right = a * b;
-  $('gate-q').textContent = `${a} × ${b} = ?`;
-  const opts = new Set([right]);
-  while (opts.size < 4) opts.add(right + (Math.floor(Math.random() * 9) - 4) * (1 + Math.floor(Math.random() * 3)));
-  const box = $('gate-a');
-  box.textContent = '';
-  [...opts].sort(() => Math.random() - 0.5).forEach((v) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = v;
-    btn.addEventListener('click', () => {
-      const done = gateDone;
-      closeGate();
-      if (v === right && done) done(); else sfx.buzz(120);
-    });
-    box.appendChild(btn);
-  });
-}
-function gateCheck() {
-  if (gateTouches.size >= 3) {
-    if (!gateTimer) {
-      const t0 = performance.now();
-      gateTimer = setInterval(() => {
-        const p = Math.min(1, (performance.now() - t0) / 3000);
-        $('gate-ring').style.setProperty('--p', p);
-        if (gateTouches.size < 3) { clearInterval(gateTimer); gateTimer = null; $('gate-ring').style.setProperty('--p', 0); }
-        else if (p >= 1) { clearInterval(gateTimer); gateTimer = null; gateStep2(); }
-      }, 50);
-    }
-  }
-}
-
 // ---------- Inn og út ----------
 export function enter() {
   active = true;
@@ -175,10 +121,4 @@ export function initUI({ onStudio }) {
   $('bio-again').addEventListener('click', show);
   $('bio-back').addEventListener('click', back);
   $('bio-save').addEventListener('click', () => openGate(startExport));
-  $('gate-x').addEventListener('click', closeGate);
-  const pad = $('gate-pad');
-  pad.addEventListener('pointerdown', (e) => { gateTouches.add(e.pointerId); gateCheck(); });
-  const up = (e) => gateTouches.delete(e.pointerId);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
 }

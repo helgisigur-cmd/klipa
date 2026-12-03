@@ -130,6 +130,33 @@
     <div id="wr-empty"><svg viewBox="0 0 64 64"><path d="M32 54V14M18 28l14-14 14 14" fill="none" stroke="#a06d3e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   </div>
   <div id="flash"></div>
+  <button id="cards-btn" type="button" class="sbtn" aria-label="Leiðbeiningar">
+    <svg viewBox="0 0 64 64"><path d="M8 14q12-6 24 2v38q-12-8-24-2z" fill="#fff3d6" stroke="#a06d3e" stroke-width="3" stroke-linejoin="round"/><path d="M56 14q-12-6-24 2v38q12-8 24-2z" fill="#fff3d6" stroke="#a06d3e" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="30" r="6" fill="#43a047"/><circle cx="20" cy="21" r="4" fill="#f6d5b8"/><circle cx="44" cy="30" r="7" fill="#fb8c00"/></svg>
+  </button>
+  <div id="card-pick" class="pop" hidden></div>
+  <div id="card" hidden>
+    <div id="card-img"></div>
+    <div id="card-dots"></div>
+    <div class="row">
+      <button id="card-prev" type="button" aria-label="Fyrra skref"><svg viewBox="0 0 64 64"><path d="M40 14L22 32l18 18" fill="none" stroke="#6d4c41" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="card-say" type="button" aria-label="Lesa upp"><svg viewBox="0 0 64 64"><path d="M10 24h10l14-12v40L20 40H10z" fill="#5c6bc0"/><path d="M42 22q6 10 0 20M48 16q11 16 0 32" fill="none" stroke="#5c6bc0" stroke-width="4" stroke-linecap="round"/></svg></button>
+      <button id="card-next" type="button" aria-label="Næsta skref"><svg viewBox="0 0 64 64"><path class="arr" d="M24 14l18 18-18 18" fill="none" stroke="#2e7d32" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path class="ok" d="M14 34l12 12 24-26" fill="none" stroke="#2e7d32" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <button id="card-x" type="button" aria-label="Loka"><svg viewBox="0 0 64 64"><path d="M20 20l24 24M44 20L20 44" stroke="#9e9e9e" stroke-width="7" stroke-linecap="round"/></svg></button>
+  </div>
+  <button id="gear" type="button" aria-label="Stillingar foreldra"><svg viewBox="0 0 64 64"><path d="M27 6h10l2 8 6 3 7-4 7 7-4 7 3 6 8 2v10l-8 2-3 6 4 7-7 7-7-4-6 3-2 8H27l-2-8-6-3-7 4-7-7 4-7-3-6-8-2V27l8-2 3-6-4-7 7-7 7 4 6-3z" fill="#bcaaa4"/><circle cx="32" cy="32" r="9" fill="#f3e6cf"/></svg></button>
+  <div id="panel" hidden>
+    <div id="panel-box">
+      <button id="panel-x" type="button" aria-label="Loka">Loka</button>
+      <h1>Stillingar foreldra</h1>
+      <div id="panel-body"></div>
+    </div>
+  </div>
+  <div id="rest" hidden>
+    <svg viewBox="0 0 200 140"><ellipse cx="100" cy="100" rx="60" ry="30" fill="#ef9a9a"/><ellipse cx="80" cy="88" rx="18" ry="6" fill="#fff" opacity="0.35"/><path d="M78 96q8 6 16 0M106 96q8 6 16 0" fill="none" stroke="#5d4037" stroke-width="4" stroke-linecap="round"/><path d="M130 50h18l-18 20h18M156 26h12l-12 14h12" fill="none" stroke="#7986cb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p>Leirinn þarf að hvíla sig!</p>
+  </div>
+  <div id="rotate"><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="40" rx="4" fill="none" stroke="#6b4b2a" stroke-width="4"/><path d="M14 54q18 10 36 0M44 50l6 4-4 6" fill="none" stroke="#f2b54a" stroke-width="4" stroke-linecap="round"/></svg></div>
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
   <script type="module" src="js/main.js"></script>
 </body>

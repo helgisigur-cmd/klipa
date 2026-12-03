@@ -3,7 +3,7 @@
 Leirapp fyrir krakka á spjaldtölvum og símum. Krakkar leira með fingrunum og búa
 síðar til stuttar leirmyndir ramma fyrir ramma.
 
-## Staðan: Áfangi 4, Hljóð og svipbrigði
+## Staðan: Áfangi 5, frágangur (allir áfangar byggðir, prófanir með börnum eftir)
 
 Efst til hægri er skipt á milli **leirborðsins** (höndin), **vírgrindarinnar** (vírkarlinn),
 **myndaversins** (myndavélin) og **bíósalarins** (poppkornið).
@@ -92,6 +92,26 @@ hendur sveiflast, vængir blaka og ormar hlykkjast.
 
 **Lokið þegar:** barn býr til 10 sekúndna leirmynd með eigin rödd og foreldri getur vistað hana.
 
+### Frágangur (Áfangi 5)
+
+- **Stillingar foreldra:** litla tannhjólið neðst í hægra horninu, á bak við foreldrahlið.
+  - *Aldursstig:* **Litla borðið** (4–6 ára: höndin og augnastimpillinn, engin vírgrind, leirkarlar fá
+    grind sjálfkrafa í myndaverinu, allt að 60 myndir), **Stóra borðið** (7–9 ára: öll verkfæri,
+    vírgrind og rödd, allt að 150 myndir) og **Smiðjan** (10–12 ára: allt, líka svipbrigði, tónlist og
+    hljóðbrellur). Sjálfgefið er Smiðjan.
+  - *Verkfærabakkinn* hægra eða vinstra megin (fyrir örvhenta).
+  - *Áminning um hvíld* eftir 20, 30 eða 45 mínútur: „Leirinn þarf að hvíla sig!“
+  - *Upplestur:* foreldri les inn hvert skref leiðbeiningaspjaldanna; upptakan er geymd á tækinu.
+- **Leiðbeiningaspjöld** (bókin vinstra megin á leirborðinu): leirkarl, snigill og lundi, skref fyrir
+  skref með mynd og hreyfingu. Hátalarinn les skrefið upp: fyrst upptaka foreldris, annars íslenskur
+  talgervill tækisins ef hann er til.
+- **Sími:** verkfærabakkinn er í tveimur dálkum og allt minnkar; ef síminn er uppréttur er beðið um
+  að snúa honum.
+- **Kennaraútgáfa** bíður, eins og ákveðið var: appið er áhugaverkefni fyrir fjölskylduna til að byrja með.
+
+**Lokið þegar:** bekkur getur notað appið í heila kennslustund án tæknilegrar aðstoðar. Fyrst þarf
+fjölskyldan að prófa alla áfangana á Redmi Pad 2 og Xiaomi 14.
+
 ## Keyra
 
 Appið er hreint vefapp (PWA) án byggingarskrefs. three.js er í `vendor/`.
@@ -114,6 +134,9 @@ og notkun án nets virki. Í Chrome á Android: valmynd → *Bæta við heimaskj
 | `js/faces.js` | Leirmunnar og leiraugu |
 | `js/voice.js` | Raddupptaka og geymsla á tækinu |
 | `js/cinema.js` | Bíósalurinn, foreldrahlið og myndband |
+| `js/settings.js`, `js/panel.js` | Stillingar foreldra: aldursstig, örvhent, hvíld og upplestur |
+| `js/gate.js` | Foreldrahliðið |
+| `js/cards.js` | Leiðbeiningaspjöld og upplestur |
 | `js/studio.js` | Myndaverið: sviðsmyndir, leikarar, rammar, laukhúð, spilun og töfrahreyfing |
 | `js/world.js` | Senan, klípur og leirhlutir, snúningsdiskur, afturkall og vistun |
 | `js/ui.js` | Leirdósir, verkfærabakki og hillan |

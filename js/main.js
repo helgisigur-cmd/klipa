@@ -8,6 +8,10 @@ import * as sfx from './sound.js';
 import * as studio from './studio.js';
 import * as wire from './wire.js';
 import * as cinema from './cinema.js';
+import * as settings from './settings.js';
+import { initGate } from './gate.js';
+import { initCards, closeCards } from './cards.js';
+import { initPanel } from './panel.js';
 // Vinnusvæði önnur en leirborðið.
 const SPACES = { studio, wire, bio: cinema };
 const space = () => SPACES[ui.mode];
@@ -954,6 +958,7 @@ function setMode(m) {
   if (m === ui.mode) return;
   if (active.size || w.tweening()) return;
   if (space()) space().exit();
+  closeCards();
   ui.mode = m;
   for (const k of Object.keys(SPACES)) document.body.classList.toggle(k, m === k);
   for (const b of modeBtns) b.classList.toggle('on', b.dataset.mode === m);
@@ -974,16 +979,26 @@ for (const b of modeBtns) b.addEventListener('click', () => { sfx.unlock(); setM
 studio.initUI({ onUndoChange: updateUndo });
 wire.initUI({ onUndoChange: updateUndo });
 cinema.initUI({ onStudio: () => setMode('studio') });
+initGate();
+initCards();
+initPanel();
+// Aldursstig: verkfæri og vinnusvæði eftir aldri.
+function applyLevel() {
+  renderTools(undefined, settings.level().tools);
+  if (!settings.level().wire && ui.mode === 'wire') setMode('table');
+}
+settings.onChange(applyLevel);
+settings.apply();
 window.__studio = studio.debug;
 window.__wire = wire.debug;
 
 layout();
 w.load();
 renderTubs(W.custom);
-renderTools(() => sfx.unlock());
+renderTools(() => sfx.unlock(), settings.level().tools);
 renderShelf(fromShelf);
 setHint(W.blobs.size === 0);
-try { const m = localStorage.getItem('klipa.hamur'); if (SPACES[m]) setMode(m); } catch { /* */ }
+try { const m = localStorage.getItem('klipa.hamur'); if (SPACES[m] && (m !== 'wire' || settings.level().wire)) setMode(m); } catch { /* */ }
 w.start();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

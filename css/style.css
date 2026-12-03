@@ -630,3 +630,166 @@ body.bio-end #modes { opacity: 1; pointer-events: auto; }
   .poster { width: 150px; height: 94px; border-width: 4px; }
 }
 #modes { z-index: 20; }
+
+/* ---------- Aldursstig og örvhent ---------- */
+body.age-litla #modes [data-mode=wire],
+body.age-litla #st-face, body.age-stora #st-face,
+body.age-litla #st-sound,
+body.age-stora #st-sounds .music, body.age-stora #st-sounds .fx { display: none; }
+body.lefty #tools { right: auto; left: calc(10px + env(safe-area-inset-left)); top: calc(50% + 60px); max-height: calc(100% - 240px); }
+body.lefty #cards-btn { left: auto; right: calc(16px + env(safe-area-inset-right)); }
+body.lefty #card { left: auto; right: calc(16px + env(safe-area-inset-right)); }
+
+/* ---------- Leiðbeiningaspjöld ---------- */
+#cards-btn {
+  position: fixed;
+  left: calc(16px + env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+}
+body.studio #cards-btn, body.wire #cards-btn, body.bio #cards-btn,
+body.studio #card, body.wire #card, body.bio #card,
+body.studio #card-pick, body.wire #card-pick, body.bio #card-pick { display: none; }
+#card-pick { flex-direction: row; bottom: auto; top: 50%; left: 100px; transform: translateY(-50%); }
+#card-pick button { width: 140px; height: 100px; padding: 4px; background: #fffaf0; }
+#card {
+  position: fixed;
+  left: calc(16px + env(safe-area-inset-left));
+  top: 104px;
+  width: 230px;
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(255, 250, 240, 0.97);
+  box-shadow: 0 8px 22px rgba(80, 50, 20, 0.28);
+  animation: pop 0.3s ease-out;
+}
+#card[hidden] { display: none; }
+#card-img svg { width: 100%; display: block; background: #fff3d6; border-radius: 14px; }
+#card-img .hot { animation: hot 1.2s ease-in-out infinite; }
+@keyframes hot { 50% { opacity: 0.55; } }
+#card-dots { display: flex; gap: 6px; justify-content: center; margin: 8px 0; }
+#card-dots i { width: 12px; height: 12px; border-radius: 50%; background: #e0d3bd; }
+#card-dots i.done { background: #a5d6a7; }
+#card-dots i.on { background: #f2b54a; transform: scale(1.3); }
+#card .row { display: flex; justify-content: space-between; }
+#card .row button, #card-x {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 18px;
+  padding: 8px;
+  background: #fff3d6;
+  touch-action: manipulation;
+}
+#card .row button:disabled { opacity: 0.3; }
+#card button svg { width: 100%; height: 100%; display: block; }
+#card-next .ok { display: none; }
+#card-next.last .ok { display: inline; }
+#card-next.last .arr { display: none; }
+#card-next.last { background: #c8e6c9; }
+#card-x { position: absolute; top: -14px; right: -14px; width: 40px; height: 40px; padding: 6px; border-radius: 50%; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); background: #fffaf0; }
+
+/* ---------- Stillingar foreldra ---------- */
+#gear {
+  position: fixed;
+  right: calc(6px + env(safe-area-inset-right));
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  width: 40px;
+  height: 40px;
+  border: none;
+  padding: 6px;
+  background: transparent;
+  opacity: 0.55;
+  z-index: 5;
+}
+#gear svg { width: 100%; height: 100%; }
+body.bio-show #gear, body.studio #gear { opacity: 0.3; }
+#panel {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(40, 30, 20, 0.6);
+  display: grid;
+  place-items: center;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: #3e2a17;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#panel[hidden] { display: none; }
+#panel-box {
+  position: relative;
+  width: min(760px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: #fffaf0;
+}
+#panel h1 { margin: 0 0 8px; font-size: 24px; }
+#panel h2 { margin: 18px 0 8px; font-size: 18px; }
+#panel .note { margin: 0 0 10px; color: #6d5a45; font-size: 14px; }
+#panel-x { position: absolute; top: 16px; right: 16px; border: none; border-radius: 12px; padding: 10px 16px; background: #f3e6cf; font: 600 16px system-ui, sans-serif; }
+#panel .opts { display: grid; gap: 8px; }
+#panel .opts.row { grid-auto-flow: column; grid-auto-columns: 1fr; }
+#panel .opts button { text-align: left; border: 2px solid #e8d8bd; border-radius: 12px; padding: 10px 12px; background: #fff; font: 15px system-ui, sans-serif; color: inherit; }
+#panel .opts button.on { border-color: #f2b54a; background: #fff3d6; }
+#panel .opts b { display: block; }
+#panel .opts small { color: #6d5a45; }
+.cardrec { display: flex; gap: 12px; margin-bottom: 14px; }
+.cardrec .thumb { flex: none; width: 110px; }
+.cardrec .thumb svg { width: 100%; background: #fff3d6; border-radius: 10px; }
+.cardrec ol { margin: 0; padding-left: 20px; flex: 1; }
+.cardrec li { margin-bottom: 8px; font-size: 14px; }
+.cardrec li span { display: block; }
+.cardrec .btns { display: flex; gap: 6px; margin-top: 4px; }
+.cardrec .btns button { border: none; border-radius: 10px; padding: 6px 10px; background: #f3e6cf; font: 14px system-ui, sans-serif; }
+.cardrec .btns button.rec { background: #e53935; color: #fff; }
+
+#rest {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: rgba(243, 230, 207, 0.96);
+  font: 700 34px system-ui, sans-serif;
+  color: #6b4b2a;
+}
+#rest[hidden] { display: none; }
+#rest svg { width: 260px; }
+#rest p { margin: 0; }
+
+/* Skjárinn á hlið: biðja um að snúa tækinu. */
+#rotate { display: none; }
+@media (orientation: portrait) and (max-width: 820px) {
+  #rotate {
+    display: grid;
+    place-items: center;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: #f3e6cf;
+  }
+  #rotate svg { width: 120px; animation: tip 2s ease-in-out infinite; }
+}
+@keyframes tip { 50% { transform: rotate(-90deg); } }
+
+@media (max-height: 500px) {
+  #card { top: 70px; width: 170px; padding: 8px; }
+  #card .row button { width: 48px; height: 48px; padding: 6px; }
+  #card-pick button { width: 110px; height: 78px; }
+  #card-pick { left: 76px; }
+  body.lefty #tools { top: calc(50% + 30px); max-height: calc(100% - 80px); }
+}
+
+/* Sími: verkfærabakkinn í tveimur dálkum svo allt sjáist án þess að fletta. */
+@media (max-height: 500px) {
+  #tools { display: grid; grid-template-columns: repeat(2, 50px); top: calc(50% + 26px); max-height: none; overflow: visible; }
+  #tubs { right: 140px; }
+  body.lefty #tools { top: calc(50% + 26px); max-height: none; }
+  body.lefty #tubs { left: 140px; right: 76px; }
+}
