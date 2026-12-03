@@ -191,7 +191,7 @@ function launchFromTub(s) {
   const aim = w.rayPlane((r.left + r.right) / 2, r.top - window.innerHeight * 0.22, 0) || V(b.pos);
   let best = [aim.x, aim.z], bestD = -1;
   for (let i = 0; i < 16; i++) {
-    const c = [aim.x + (Math.random() * 2 - 1) * 1.6, aim.z - Math.random() * 1.6];
+    const c = [aim.x + ((Math.random() * 2 - 1) * 1.6) / w.view.z, aim.z - (Math.random() * 1.6) / w.view.z];
     let dmin = Infinity;
     for (const o of W.blobs.values()) if (o !== b) dmin = Math.min(dmin, Math.hypot(o.pos[0] - c[0], o.pos[2] - c[1]) - o.r);
     if (dmin > bestD) { bestD = dmin; best = c; }
@@ -244,9 +244,14 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  // Tveir fingur á auðu borði: þysja inn og færa sjónarhornið.
+  const first = [...active.entries()].find(([, v]) => v.mode === 'empty' || (v.mode === 'spin' && Math.abs(v.turned) < 0.05));
+  if (first) { startZoom(pid, first, x, y); return; }
+
   // Snúningsdiskur: allt sem stendur á honum snýst með.
   const p = w.rayPlane(x, y, DISC.H);
-  if (p && w.onDisc(p.x, p.z)) {
+  if (!(p && w.onDisc(p.x, p.z))) { active.set(pid, { ...base, mode: 'empty' }); return; }
+  {
     const groups = new Set();
     for (const b of W.blobs.values()) {
       if (w.busyGroups.has(b.group)) continue;
@@ -277,6 +282,8 @@ window.addEventListener('pointermove', (e) => {
     case 'groove': grooveMove(s, x, y); break;
     case 'knife': s.path.push([x, y]); drawTrails(); break;
     case 'spin': spinMove(s, x, y); break;
+    case 'zoom': zoomMove(s); break;
+    case 'zoomPartner': zoomMove(active.get(s.partner)); break;
     default: break;
   }
 });
@@ -303,6 +310,7 @@ function endPointer(e) {
     case 'tap': if (tap) tapTool(s); break;
     case 'knife': endKnife(s); break;
     case 'spin': if (Math.abs(s.turned) > 0.01) w.commit(s.before); break;
+    case 'zoom': case 'zoomPartner': { const o = active.get(s.partner); if (o) o.mode = 'none'; break; }
     default: break;
   }
   setHint(W.blobs.size === 0 && active.size === 0);
@@ -598,6 +606,29 @@ function fromShelf(e, item) {
   sfx.pick();
   sfx.buzz(10);
 }
+
+// ---------- Aðdráttur: tveir fingur á auðu borði, eða músarhjól ----------
+function startZoom(pid, [firstId, first], x, y) {
+  if (first.mode === 'spin' && Math.abs(first.turned) > 0.01) w.commit(first.before);
+  first.mode = 'zoomPartner';
+  first.partner = pid;
+  active.set(pid, { mode: 'zoom', partner: firstId, x, y, x0: x, y0: y, t0: now(), mx: (x + first.x) / 2, my: (y + first.y) / 2, d: Math.max(20, Math.hypot(x - first.x, y - first.y)) });
+}
+function zoomMove(z) {
+  const f = z && active.get(z.partner);
+  if (!f) return;
+  const mx = (z.x + f.x) / 2, my = (z.y + f.y) / 2, d = Math.max(20, Math.hypot(z.x - f.x, z.y - f.y));
+  w.zoomAt(z.mx, z.my, d / z.d, mx - z.mx, my - z.my);
+  z.mx = mx; z.my = my; z.d = d;
+}
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (space() || active.size) return;
+  w.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+}, { passive: false });
+const zoomBtn = document.getElementById('zoomout');
+w.onView((v) => { zoomBtn.hidden = v.z < 1.02; });
+zoomBtn.addEventListener('click', () => { sfx.unlock(); sfx.whoosh(); w.resetView(); });
 
 // ---------- Pota, klípa út odd, fletja með þremur fingrum ----------
 function poke(s) {

@@ -301,16 +301,52 @@ export function settle(g, done) {
 }
 
 // ---------- Myndavél ----------
+// Aðdráttur á leirborðinu: z er stækkun (1 = allt borðið), t er punkturinn sem horft er á.
+export const view = { z: 1, tx: 0, tz: 0.2, k: 1 };
+export const ZOOM_MAX = 3.5;
+const viewListeners = [];
+export const onView = (fn) => viewListeners.push(fn);
+function applyView() {
+  const k = view.k;
+  camera.position.set(view.tx, (9.5 * k) / view.z, view.tz + (9.8 * k) / view.z);
+  camera.lookAt(view.tx, 0, view.tz);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  requestRender();
+  for (const fn of viewListeners) fn(view);
+}
 export function layoutCamera() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  const k = camera.aspect >= 1.3 ? 1 : 1.3 / camera.aspect;
-  camera.position.set(0, 9.5 * k, 10 * k);
-  camera.lookAt(0, 0, 0.2);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-  requestRender();
+  view.k = camera.aspect >= 1.3 ? 1 : 1.3 / camera.aspect;
+  applyView();
+}
+/**
+ * Þysjar um skjápunkt (x,y) með stuðlinum f og færir svo sjónarhornið um (dx,dy) skjápunkta.
+ * Punkturinn á borðinu undir fingrunum helst undir þeim.
+ */
+export function zoomAt(x, y, f, dx = 0, dy = 0) {
+  const a = rayPlane(x, y, 0);
+  view.z = Math.min(ZOOM_MAX, Math.max(1, view.z * f));
+  if (view.z < 1.02) { view.tx = 0; view.tz = 0.2; }
+  applyView();
+  const b = rayPlane(x + dx, y + dy, 0);
+  if (a && b && view.z >= 1.02) {
+    view.tx = Math.min(6, Math.max(-6, view.tx + a.x - b.x));
+    view.tz = Math.min(4.5, Math.max(-4, view.tz + a.z - b.z));
+    applyView();
+  }
+}
+export function resetView(ms = 350) {
+  const z0 = view.z, x0 = view.tx, z0t = view.tz;
+  tween(ms, (k) => {
+    const e = k * k * (3 - 2 * k);
+    view.z = z0 + (1 - z0) * e;
+    view.tx = x0 * (1 - e);
+    view.tz = z0t + (0.2 - z0t) * e;
+    applyView();
+  });
 }
 
 // ---------- Tínsla ----------

@@ -37,7 +37,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 #top > * { pointer-events: auto; }
 
 /* Stór afturkallshnappur, alltaf á sama stað. */
-#undo {
+#undo, #zoomout {
   flex: none;
   width: 76px;
   height: 76px;
@@ -50,9 +50,10 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   touch-action: manipulation;
   transition: transform 0.08s, opacity 0.2s;
 }
-#undo:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9c3a0, 0 4px 8px rgba(80, 50, 20, 0.25); }
+#zoomout[hidden], body.studio #zoomout, body.wire #zoomout, body.bio #zoomout { display: none; }
+#undo:active, #zoomout:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9c3a0, 0 4px 8px rgba(80, 50, 20, 0.25); }
 #undo:disabled { opacity: 0.35; }
-#undo svg { width: 100%; height: 100%; }
+#zoomout svg, #undo svg { width: 100%; height: 100%; }
 
 /* Hillan: viðarfjöl með tilbúnum leirhlutum. */
 #shelf {
@@ -167,7 +168,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* Sími: minni hnappar. */
 @media (max-height: 500px) {
-  #undo { width: 56px; height: 56px; padding: 10px; }
+  #undo, #zoomout { width: 56px; height: 56px; padding: 10px; }
   #shelf { min-height: 52px; }
   .shelf-item { width: 48px; height: 48px; }
   .tool { width: 50px; height: 50px; padding: 5px; border-radius: 14px; }

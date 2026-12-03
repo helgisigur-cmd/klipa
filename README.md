@@ -26,6 +26,7 @@ Leir sem er dreginn aftur ofan í dós hverfur. Blandaðir litir fá sína eigin
 | Tveir fingur klípa saman á leirhlut | Klípur út odd (eyra, nef) |
 | Halda á klípu og hrista | Losar hana af leirhlutnum |
 | Snúa snúningsdiskinum | Allt sem stendur á honum snýst |
+| Tveir fingur á auðu borði | Þysja inn að leirnum og færa sjónarhornið (músarhjól í tölvu). Stækkunarglerið efst fer aftur í heildarmynd |
 | Draga leirhlut upp á hilluna | Geymir hann; dragðu hann aftur niður til að fá afrit |
 
 **Verkfærabakkinn** (hægra megin): hönd, kökukefli (fletur), leirhnífur (sker í tvennt eða
