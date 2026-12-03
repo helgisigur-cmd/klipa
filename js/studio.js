@@ -1,0 +1,716 @@
+// Leirmyndaverið: sviðsmyndir, leikarar af hillunni, rammar, laukhúð, spilun og töfrahreyfing.
+import * as THREE from 'three';
+import * as w from './world.js';
+import * as sfx from './sound.js';
+
+const KEY = 'klipa.myndaver';
+const BOUNDS = { x: 6, zMin: -3, zMax: 3.5, yMax: 3 };
+const FPS = [6, 8, 12];
+
+// ---------- Ástand ----------
+// actor: {id, blobs (miðað við fót), x, y, z, ry, rz, sq}
+// frame: {a: {[actorId]: [x, y, z, ry, rz, sq]}}
+let S = { set: 'bord', cam: { az: 0, el: 0.17 }, fps: 8, actors: [], frames: [], nextActor: 1 };
+let cursor = null; // null = bein útsending (næsta mynd bætist aftast), annars rammi í breytingu
+let selected = null;
+let active = false;
+const undoStack = [];
+const thumbs = new WeakMap();
+
+const root = new THREE.Group();
+root.visible = false;
+w.scene.add(root);
+const setGroup = new THREE.Group();
+const actorsGroup = new THREE.Group();
+const ghostsGroup = new THREE.Group();
+root.add(setGroup, actorsGroup, ghostsGroup);
+const actorObjs = new Map(); // id -> {pivot, ghost}
+
+const ghostMat = w.clayMaterial.clone();
+Object.assign(ghostMat, { transparent: true, opacity: 0.32, depthWrite: false });
+const magicMat = ghostMat.clone();
+magicMat.opacity = 0.45;
+
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(1, 0.05, 8, 48).rotateX(Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: '#ffb300', transparent: true, opacity: 0.85 })
+);
+ring.visible = false;
+root.add(ring);
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const now = () => performance.now();
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* fullt */ }
+}
+function snapshot() { return JSON.stringify({ S, cursor }); }
+function pushUndo() {
+  undoStack.push(snapshot());
+  if (undoStack.length > 60) undoStack.shift();
+  updateUndo();
+}
+let updateUndo = () => {};
+export const canUndo = () => undoStack.length > 0;
+
+// ---------- Sviðsmyndir ----------
+function blob(c, r, pos, s = [1, 1, 1], quat = [0, 0, 0, 1], seed = 1) {
+  return { id: 0, colors: [{ c, f: 1 }], mix: 0, r, s, lump: 0.04, seed, axis: [0, 1, 0], marks: [], clips: [], pos, quat, links: [] };
+}
+const UPRIGHT = [0, 0, Math.SQRT1_2, Math.SQRT1_2]; // langi ásinn upp
+const tilt = (x, y = 0) => { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, 0)); return [q.x, q.y, q.z, q.w]; };
+const yaw = (a) => tilt(0, a);
+
+function tree(x, z, h = 1, crown = '#388e3c') {
+  return [
+    blob('#795548', 0.3, [x, 0.9 * h, z], [3 * h, 0.6, 0.6], UPRIGHT, 11),
+    blob(crown, 0.9, [x, 2.3 * h, z], [1, 0.9, 1], undefined, 12),
+    blob(crown, 0.65, [x - 0.6, 2.0 * h, z + 0.2], undefined, undefined, 13),
+    blob(crown, 0.6, [x + 0.6, 2.1 * h, z + 0.1], undefined, undefined, 14),
+  ];
+}
+
+const SETS = {
+  bord: { bg: '#f3e6cf', floor: 'wood', props: () => [] },
+  fjara: {
+    bg: '#bfe3ff', floor: '#efd39b',
+    props: () => [
+      blob('#4fa3e0', 3, [0, 0.05, -6.5], [3.5, 0.05, 0.7]),
+      blob('#ffd54f', 0.9, [4.5, 2.6, -13]),
+      blob('#a1887f', 0.32, [-4.6, 1.2, -2.5], [3.6, 0.55, 0.55], UPRIGHT, 21),
+      ...[0, 2.1, 4.2].map((a, i) => blob('#43a047', 0.75, [-4.6 + Math.sin(a) * 0.7, 2.45, -2.5 + Math.cos(a) * 0.7], [1.8, 0.25, 0.7], yaw(a + Math.PI / 2), 30 + i)),
+      blob('#f8bbd0', 0.25, [-2.8, 0.08, 1.6], [1, 0.4, 1], undefined, 41),
+      blob('#ffcc80', 0.2, [2.6, 0.07, 2.3], [1, 0.4, 1.2], undefined, 42),
+    ],
+  },
+  skogur: {
+    bg: '#d4ecd0', floor: '#7cb342',
+    props: () => [
+      ...tree(-4.2, -2.4), ...tree(4.3, -2.8, 1.15, '#2e7d32'), ...tree(-1.2, -4.5, 1.25),
+      blob('#f5f5f5', 0.2, [2.6, 0.25, 1.6], [1.5, 0.8, 0.8], UPRIGHT, 51),
+      blob('#e53935', 0.45, [2.6, 0.58, 1.6], [1, 0.5, 1], undefined, 52),
+      blob('#ffffff', 0.07, [2.45, 0.78, 1.75]), blob('#ffffff', 0.06, [2.8, 0.76, 1.5]),
+      blob('#fdd835', 0.12, [-2.5, 0.08, 2.2], [1, 0.4, 1]), blob('#f06292', 0.12, [-2.1, 0.08, 2.6], [1, 0.4, 1]),
+    ],
+  },
+  geimur: {
+    bg: '#10152e', floor: '#8d8d99',
+    props: () => {
+      const list = [
+        blob('#ff8a65', 1.3, [-5, 2.8, -13]),
+        blob('#ffe082', 1.3, [-5, 2.8, -13], [2.2, 0.05, 2.2], tilt(0.35)),
+        blob('#7a7a85', 0.7, [3, 0.02, -1.5], [1, 0.1, 1]), blob('#7a7a85', 0.5, [-2.5, 0.02, 1.8], [1, 0.1, 1]),
+        blob('#4fc3f7', 0.5, [5, 3.4, -13]),
+      ];
+      for (let i = 0; i < 26; i++) {
+        const a = Math.sin(i * 12.9898) * 43758.5453;
+        const f = a - Math.floor(a), g = (a * 7.3) - Math.floor(a * 7.3);
+        list.push(blob('#fff59d', 0.08 + g * 0.06, [-12 + f * 24, 0.8 + g * 5, -14 + (i % 3)]));
+      }
+      return list;
+    },
+  },
+  eldhus: {
+    bg: '#ffe0b2', floor: '#f5e6c8', wall: '#ffcc80',
+    props: () => [
+      blob('#a1887f', 1.2, [3.6, 1.4, -2.2], [2, 0.16, 1.1]),
+      ...[[-1.8, -0.9], [1.8, -0.9], [-1.8, 0.9], [1.8, 0.9]].map(([dx, dz]) => blob('#8d6e63', 0.12, [3.6 + dx * 0.95, 0.66, -2.2 + dz * 0.95], [5.5, 0.45, 0.45], UPRIGHT)),
+      blob('#90a4ae', 0.45, [3.2, 1.78, -2.2], [1, 0.8, 1]),
+      blob('#e53935', 0.2, [4.2, 1.63, -1.9]), blob('#fdd835', 0.16, [4.5, 1.6, -2.4], [1.6, 0.8, 0.8]),
+      blob('#ef9a9a', 0.5, [-4, 0.9, -5.4], [1.4, 1.6, 0.25]),
+    ],
+  },
+  skip: {
+    bg: '#bfe3ff', floor: '#3f8fd2',
+    props: () => [
+      blob('#8d6e63', 3, [0, -0.12, -0.5], [2.3, 0.08, 1.2]),
+      blob('#6d4c41', 0.15, [-4, 1.8, -2], [12, 0.3, 0.3], UPRIGHT),
+      blob('#fafafa', 0.8, [-3.2, 2.1, -2], [1, 1.35, 0.08]),
+      blob('#212121', 0.22, [-3.68, 3.55, -2], [1.3, 0.8, 0.12]),
+      blob('#ffffff', 0.06, [-3.68, 3.57, -1.95]),
+      blob('#ffffff', 0.5, [4, 0.1, -6], [1.6, 0.25, 1]), blob('#ffffff', 0.35, [-1, 0.08, -9], [1.6, 0.25, 1]),
+    ],
+  },
+};
+export const SET_NAMES = Object.keys(SETS);
+
+let floorMesh = null, wallMesh = null;
+function buildSet() {
+  setGroup.clear();
+  const def = SETS[S.set] || SETS.bord;
+  let mat;
+  if (def.floor === 'wood') mat = w.table.material;
+  else {
+    const n = w.clayNormal.clone();
+    n.repeat.set(14, 14);
+    n.needsUpdate = true;
+    mat = new THREE.MeshStandardMaterial({ color: def.floor, roughness: 0.85, normalMap: n, normalScale: new THREE.Vector2(0.35, 0.35) });
+  }
+  floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), mat);
+  floorMesh.receiveShadow = true;
+  setGroup.add(floorMesh);
+  if (def.wall) {
+    wallMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshStandardMaterial({ color: def.wall, roughness: 0.9 }));
+    wallMesh.position.set(0, 8, -6);
+    wallMesh.receiveShadow = true;
+    setGroup.add(wallMesh);
+  }
+  const props = def.props();
+  if (props.length) setGroup.add(w.buildGroupMeshes(props));
+  w.scene.background = new THREE.Color(def.bg);
+  w.requestRender();
+}
+
+// ---------- Myndavél ----------
+function placeCamera() {
+  const { az, el } = S.cam;
+  const k = w.camera.aspect >= 1.3 ? 1 : 1.3 / w.camera.aspect;
+  const d = 8 * k;
+  const t = new THREE.Vector3(0, 0.9, 0.3);
+  w.camera.position.set(t.x + Math.sin(az) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(az) * Math.cos(el) * d);
+  w.camera.lookAt(t);
+  w.camera.updateMatrixWorld();
+  w.requestRender();
+}
+
+// ---------- Leikarar ----------
+function buildActor(a) {
+  const old = actorObjs.get(a.id);
+  if (old) { actorsGroup.remove(old.pivot); ghostsGroup.remove(old.ghost); }
+  const pivot = new THREE.Group();
+  const inner = w.buildGroupMeshes(a.blobs);
+  pivot.add(inner);
+  pivot.userData.actorId = a.id;
+  const ghost = new THREE.Group();
+  const gi = new THREE.Group();
+  inner.children.forEach((m) => {
+    const g = new THREE.Mesh(m.geometry, ghostMat);
+    g.position.copy(m.position);
+    g.quaternion.copy(m.quaternion);
+    gi.add(g);
+  });
+  ghost.add(gi);
+  ghost.visible = false;
+  actorsGroup.add(pivot);
+  ghostsGroup.add(ghost);
+  // Stærð til að teikna hring og tína.
+  const box = new THREE.Box3().setFromObject(inner);
+  a._r = Math.max(0.4, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
+  actorObjs.set(a.id, { pivot, ghost });
+}
+
+function applyTo(obj, p) {
+  obj.position.set(p[0], p[1], p[2]);
+  obj.rotation.set(0, p[3], p[4], 'YXZ');
+  const sq = p[5] ?? 1;
+  obj.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+}
+const poseOf = (a) => [a.x, a.y, a.z, a.ry, a.rz || 0, a.sq || 1];
+function setPose(a, p) { [a.x, a.y, a.z, a.ry, a.rz, a.sq] = [p[0], p[1], p[2], p[3], p[4] || 0, p[5] || 1]; }
+
+function syncActors() {
+  for (const a of S.actors) {
+    const o = actorObjs.get(a.id);
+    if (!o) continue;
+    o.pivot.visible = !a.hidden;
+    applyTo(o.pivot, poseOf(a));
+  }
+  updateRing();
+  w.requestRender();
+}
+
+function updateRing() {
+  const a = S.actors.find((x) => x.id === selected);
+  ring.visible = !!a && !a.hidden && !playing;
+  if (ring.visible) {
+    ring.position.set(a.x, 0.02, a.z);
+    ring.scale.setScalar(a._r * 1.1);
+  }
+}
+
+// Laukhúð: fyrri rammi sést gegnsær.
+function updateGhosts() {
+  const prev = cursor === null ? S.frames[S.frames.length - 1] : S.frames[cursor - 1];
+  for (const a of S.actors) {
+    const o = actorObjs.get(a.id);
+    if (!o) continue;
+    const p = prev && prev.a[a.id];
+    const isMagic = magic && magic.id === a.id;
+    o.ghost.visible = !playing && (isMagic || !!p);
+    o.ghost.children[0].children.forEach((m) => { m.material = isMagic ? magicMat : ghostMat; });
+    if (isMagic) applyTo(o.ghost, magic.start);
+    else if (p) applyTo(o.ghost, p);
+  }
+  w.requestRender();
+}
+
+// Ástand allra leikara í ramma. Leikari sem ekki er til í rammanum er falinn.
+function showFrame(f) {
+  for (const a of S.actors) {
+    const p = f && f.a[a.id];
+    a.hidden = !!f && !p;
+    if (p) setPose(a, p);
+  }
+  syncActors();
+}
+
+function currentFrame() {
+  const f = { a: {} };
+  for (const a of S.actors) if (!a.hidden) f.a[a.id] = poseOf(a);
+  return f;
+}
+
+// ---------- Rammar ----------
+function thumbFor(f) {
+  let t = thumbs.get(f);
+  if (t) return t;
+  const keep = S.actors.map((a) => [a, poseOf(a), a.hidden]);
+  const vis = ghostsGroup.visible, rv = ring.visible;
+  ghostsGroup.visible = false;
+  ring.visible = false;
+  showFrame(f);
+  ring.visible = false;
+  const cam = w.camera.clone();
+  cam.aspect = 16 / 10;
+  cam.updateProjectionMatrix();
+  t = w.renderToDataURL(cam, 192, 120);
+  for (const [a, p, h] of keep) { setPose(a, p); a.hidden = h; }
+  ghostsGroup.visible = vis;
+  ring.visible = rv;
+  syncActors();
+  thumbs.set(f, t);
+  return t;
+}
+
+const filmEl = $('film');
+function renderFilm() {
+  filmEl.textContent = '';
+  S.frames.forEach((f, i) => {
+    const d = document.createElement('div');
+    d.className = 'frame' + (cursor === i ? ' on' : '');
+    d.style.backgroundImage = `url(${thumbFor(f)})`;
+    d.addEventListener('click', () => selectFrame(i));
+    if (cursor === i) {
+      for (const [cls, fn] of [['copy', () => copyFrame(i)], ['del', () => deleteFrame(i)]]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `mini ${cls}`;
+        b.innerHTML = cls === 'copy'
+          ? '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="11" height="11" rx="2" fill="#fff" stroke="#555" stroke-width="2"/><rect x="9" y="3" width="11" height="11" rx="2" fill="#fff" stroke="#555" stroke-width="2"/></svg>'
+          : '<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" fill="#fff" stroke="#c62828" stroke-width="2" stroke-linejoin="round"/></svg>';
+        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        d.appendChild(b);
+      }
+    }
+    filmEl.appendChild(d);
+  });
+  const live = document.createElement('div');
+  live.className = 'frame live' + (cursor === null ? ' on' : '');
+  live.addEventListener('click', () => selectFrame(null));
+  filmEl.appendChild(live);
+  const target = cursor === null ? live : filmEl.children[cursor];
+  if (target) target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  updateGhosts();
+}
+
+function selectFrame(i) {
+  if (playing) return;
+  cursor = i;
+  if (i === null) showFrame(S.frames[S.frames.length - 1] || null);
+  else showFrame(S.frames[i]);
+  for (const a of S.actors) if (i === null && a.hidden && !S.frames.length) a.hidden = false;
+  syncActors();
+  renderFilm();
+  sfx.tick();
+}
+
+function copyFrame(i) {
+  pushUndo();
+  S.frames.splice(i + 1, 0, JSON.parse(JSON.stringify(S.frames[i])));
+  cursor = i + 1;
+  save();
+  renderFilm();
+  sfx.pick();
+}
+
+function deleteFrame(i) {
+  pushUndo();
+  S.frames.splice(i, 1);
+  cursor = S.frames.length ? Math.min(i, S.frames.length - 1) : null;
+  if (cursor !== null) showFrame(S.frames[cursor]);
+  save();
+  renderFilm();
+  sfx.popIn();
+}
+
+function shoot() {
+  if (playing || !S.actors.length) return;
+  pushUndo();
+  const f = currentFrame();
+  if (cursor === null) S.frames.push(f);
+  else { S.frames.splice(cursor + 1, 0, f); cursor += 1; }
+  save();
+  const fl = $('flash');
+  fl.classList.remove('go');
+  void fl.offsetWidth;
+  fl.classList.add('go');
+  sfx.shutter();
+  sfx.buzz(20);
+  renderFilm();
+}
+
+// Breytingar á leikara í ramma sem verið er að breyta vistast í rammann.
+function storeEdit() {
+  if (cursor !== null && S.frames[cursor]) {
+    S.frames[cursor] = currentFrame();
+  }
+  save();
+  renderFilm();
+}
+
+// ---------- Spilun ----------
+let playing = null;
+function play() {
+  if (playing) { stop(); return; }
+  if (S.frames.length < 2) return;
+  playing = { t0: now(), last: -1, back: cursor };
+  document.body.classList.add('playing');
+  ghostsGroup.visible = false;
+  updateRing();
+  sfx.ding();
+}
+function stop() {
+  if (!playing) return;
+  const back = playing.back;
+  playing = null;
+  document.body.classList.remove('playing');
+  ghostsGroup.visible = true;
+  selectFrame(back);
+}
+w.onFrame((t) => {
+  if (!playing || !active) return false;
+  const i = Math.floor(((t - playing.t0) / 1000) * S.fps);
+  if (i >= S.frames.length) { stop(); return true; }
+  if (i !== playing.last) {
+    playing.last = i;
+    showFrame(S.frames[i]);
+    [...filmEl.children].forEach((c, k) => c.classList.toggle('playhead', k === i));
+  }
+  return true;
+});
+
+// ---------- Töfrahreyfing ----------
+let magic = null;
+function startMagic() {
+  const a = S.actors.find((x) => x.id === selected && !x.hidden);
+  if (!a || playing) { sfx.tick(); return; }
+  magic = { id: a.id, start: poseOf(a) };
+  $('st-magic').hidden = false;
+  $('st-wand').classList.add('on');
+  updateGhosts();
+  sfx.ding();
+}
+function endMagic() {
+  magic = null;
+  $('st-magic').hidden = true;
+  $('st-wand').classList.remove('on');
+  updateGhosts();
+}
+
+function makeMagic(style) {
+  const a = S.actors.find((x) => x.id === magic.id);
+  if (!a) { endMagic(); return; }
+  pushUndo();
+  const p0 = magic.start, p1 = poseOf(a);
+  const dx = p1[0] - p0[0], dz = p1[2] - p0[2];
+  const dist = Math.hypot(dx, dz);
+  const face = dist > 0.2 ? Math.atan2(dx, dz) : p0[3];
+  const N = clamp(Math.round(dist * 4) + 6, 8, 30);
+  const base = currentFrame();
+  const startF = JSON.parse(JSON.stringify(base));
+  startF.a[a.id] = [...p0];
+  const list = [];
+  const prev = cursor === null ? S.frames[S.frames.length - 1] : S.frames[cursor];
+  if (!prev || JSON.stringify(prev.a[a.id]) !== JSON.stringify(p0)) list.push(startF);
+  const hops = Math.max(1, Math.round(dist / 1.3)) + (dist < 0.2 ? 2 : 0);
+  const steps = Math.max(2, Math.round(dist / 0.35));
+  const turn = (t) => p0[3] + angleDiff(p0[3], face) * Math.min(1, t * 4);
+  for (let k = 1; k <= N; k++) {
+    const t = k / N;
+    let e = t, y = p0[1] + (p1[1] - p0[1]) * t, rz = 0, sq = 1, ry = turn(t);
+    if (style === 'hop') {
+      const ph = (t * hops) % 1;
+      y += Math.sin(Math.PI * ph) * (0.9 + dist * 0.08);
+      sq = ph < 0.12 || ph > 0.9 ? 0.82 : 1.06;
+      if (k === N) sq = 1;
+    } else if (style === 'walk') {
+      const ph = Math.sin(Math.PI * steps * t);
+      y += Math.abs(ph) * 0.12;
+      rz = ph * 0.14;
+      if (k === N) rz = 0;
+    } else {
+      e = t * t * (3 - 2 * t);
+      y += Math.sin(Math.PI * t) * 0.8;
+      ry = p0[3] + angleDiff(p0[3], p1[3]) * e;
+    }
+    const f = JSON.parse(JSON.stringify(base));
+    f.a[a.id] = [p0[0] + dx * e, y, p0[2] + dz * e, ry, rz, sq];
+    list.push(f);
+  }
+  if (cursor === null) S.frames.push(...list);
+  else { S.frames.splice(cursor + 1, 0, ...list); cursor += list.length; }
+  const last = list[list.length - 1].a[a.id];
+  setPose(a, last);
+  save();
+  endMagic();
+  syncActors();
+  renderFilm();
+  sfx.plop(0.4);
+  sfx.buzz(25);
+}
+function angleDiff(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+// ---------- Snerting ----------
+const touches = new Map();
+function pickActor(x, y) {
+  w.setRay(x, y);
+  const objs = S.actors.filter((a) => !a.hidden).map((a) => actorObjs.get(a.id)?.pivot).filter(Boolean);
+  const hit = w.raycaster.intersectObjects(objs, true)[0];
+  if (hit) {
+    let o = hit.object;
+    while (o && o.userData.actorId === undefined) o = o.parent;
+    if (o) return S.actors.find((a) => a.id === o.userData.actorId);
+  }
+  // Segulmagnað: næsti leikari nálægt fingrinum.
+  let best = null, bd = Infinity;
+  for (const a of S.actors) {
+    if (a.hidden) continue;
+    const s = w.toScreen(new THREE.Vector3(a.x, a.y + 0.5, a.z));
+    const d = Math.hypot(s.x - x, s.y - y);
+    const lim = w.screenRadius(new THREE.Vector3(a.x, a.y, a.z), a._r) + 30;
+    if (d < lim && d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
+export function pointerDown(e) {
+  if (playing) { stop(); return; }
+  const x = e.clientX, y = e.clientY;
+  const a = pickActor(x, y);
+  if (a) {
+    const other = [...touches.values()].find((t) => t.actor === a);
+    if (other) {
+      // Tveir fingur: snúa leikaranum.
+      touches.set(e.pointerId, { mode: 'twist', actor: a, partner: other, ang: Math.atan2(y - other.y, x - other.x), x, y });
+      other.mode = 'twistPartner';
+      return;
+    }
+    selected = a.id;
+    pushUndo();
+    const q = w.rayPlane(x, y, a.y) || new THREE.Vector3(a.x, a.y, a.z);
+    touches.set(e.pointerId, { mode: 'move', actor: a, off: [a.x - q.x, a.z - q.z], x, y, moved: 0, x0: x, y0: y });
+    updateRing();
+    sfx.pick();
+    w.requestRender();
+    return;
+  }
+  touches.set(e.pointerId, { mode: 'cam', x, y });
+}
+
+export function pointerMove(e) {
+  const t = touches.get(e.pointerId);
+  if (!t) return;
+  const x = e.clientX, y = e.clientY;
+  const dx = x - t.x, dy = y - t.y;
+  t.x = x; t.y = y;
+  if (t.mode === 'move') {
+    const a = t.actor;
+    const q = w.rayPlane(x, y, a.y);
+    if (!q) return;
+    const nx = clamp(q.x + t.off[0], -BOUNDS.x, BOUNDS.x), nz = clamp(q.z + t.off[1], BOUNDS.zMin, BOUNDS.zMax);
+    const mx = nx - a.x, mz = nz - a.z;
+    t.moved += Math.hypot(mx, mz);
+    // Leikarinn snýr sér í hreyfingarátt, eins og leikfang.
+    if (t.moved > 0.4 && Math.hypot(mx, mz) > 0.015) a.ry += angleDiff(a.ry, Math.atan2(mx, mz)) * 0.25;
+    a.x = nx; a.z = nz;
+    syncActors();
+  } else if (t.mode === 'twist') {
+    const p = t.partner;
+    const ang = Math.atan2(y - p.y, x - p.x);
+    t.actor.ry -= angleDiff(t.ang, ang);
+    t.ang = ang;
+    syncActors();
+  } else if (t.mode === 'twistPartner') {
+    const p = [...touches.values()].find((o) => o.partner === t && o.mode === 'twist');
+    if (p) {
+      const ang = Math.atan2(p.y - y, p.x - x);
+      t.actor.ry -= angleDiff(p.ang, ang);
+      p.ang = ang;
+      syncActors();
+    }
+  } else if (t.mode === 'cam') {
+    S.cam.az = clamp(S.cam.az - dx * 0.0028, -0.7, 0.7);
+    S.cam.el = clamp(S.cam.el + dy * 0.003, 0.04, 0.75);
+    placeCamera();
+  }
+}
+
+export function pointerUp(e, overShelf) {
+  const t = touches.get(e.pointerId);
+  if (!t) return;
+  touches.delete(e.pointerId);
+  if (t.mode === 'move' || t.mode === 'twist') {
+    if (t.mode === 'move' && overShelf(e.clientX, e.clientY)) { removeActor(t.actor); return; }
+    if (t.mode === 'move' && t.moved < 0.02) { undoStack.pop(); updateUndo(); return; }
+    sfx.thud();
+    storeEdit();
+  } else if (t.mode === 'cam') save();
+}
+
+// ---------- Leikarar af hillunni ----------
+export function addActor(e, item) {
+  if (playing) return;
+  pushUndo();
+  const p = w.rayPlane(e.clientX, e.clientY + 140, 0) || new THREE.Vector3();
+  const a = {
+    id: S.nextActor++, blobs: JSON.parse(JSON.stringify(item.blobs)),
+    x: clamp(p.x, -BOUNDS.x, BOUNDS.x), y: 0, z: clamp(p.z, BOUNDS.zMin, BOUNDS.zMax), ry: 0, rz: 0, sq: 1,
+  };
+  S.actors.push(a);
+  buildActor(a);
+  selected = a.id;
+  if (cursor !== null) S.frames[cursor].a[a.id] = poseOf(a);
+  touches.set(e.pointerId, { mode: 'move', actor: a, off: [0, 0], x: e.clientX, y: e.clientY, moved: 1 });
+  syncActors();
+  save();
+  sfx.plop(0.4);
+  sfx.buzz(15);
+}
+
+function removeActor(a) {
+  S.actors = S.actors.filter((x) => x !== a);
+  for (const f of S.frames) delete f.a[a.id];
+  const o = actorObjs.get(a.id);
+  if (o) { actorsGroup.remove(o.pivot); ghostsGroup.remove(o.ghost); actorObjs.delete(a.id); }
+  if (selected === a.id) selected = null;
+  if (magic && magic.id === a.id) endMagic();
+  save();
+  syncActors();
+  renderFilm();
+  sfx.popIn();
+}
+
+function lift(dy) {
+  const a = S.actors.find((x) => x.id === selected && !x.hidden);
+  if (!a || playing) return;
+  pushUndo();
+  a.y = clamp(a.y + dy, 0, BOUNDS.yMax);
+  syncActors();
+  storeEdit();
+  sfx.pick();
+}
+
+// ---------- Inn og út ----------
+export function enter() {
+  active = true;
+  root.visible = true;
+  buildSet();
+  placeCamera();
+  if (cursor === null && S.frames.length) showFrame(S.frames[S.frames.length - 1]);
+  else syncActors();
+  renderFilm();
+}
+export function exit() {
+  if (playing) stop();
+  if (magic) endMagic();
+  active = false;
+  root.visible = false;
+}
+export const onResize = () => { if (active) placeCamera(); };
+
+export function undo() {
+  if (!undoStack.length || playing) return false;
+  const st = JSON.parse(undoStack.pop());
+  const ids = new Set(st.S.actors.map((a) => a.id));
+  for (const [id, o] of actorObjs) if (!ids.has(id)) { actorsGroup.remove(o.pivot); ghostsGroup.remove(o.ghost); actorObjs.delete(id); }
+  const had = new Set(S.actors.map((a) => a.id));
+  const setChanged = st.S.set !== S.set;
+  S = st.S;
+  cursor = st.cursor;
+  for (const a of S.actors) if (!had.has(a.id) || !actorObjs.has(a.id)) buildActor(a);
+  for (const a of S.actors) if (!a._r) { const o = actorObjs.get(a.id); if (o) a._r = 0.6; }
+  if (setChanged) buildSet();
+  placeCamera();
+  if (cursor !== null) showFrame(S.frames[cursor]); else syncActors();
+  save();
+  renderFilm();
+  updateUndo();
+  return true;
+}
+
+// ---------- Viðmót ----------
+const SPEED_ICONS = {
+  6: '<path d="M14 40c0-10 8-16 18-16s16 6 16 14H14z" fill="#a5d6a7" stroke="#2e7d32" stroke-width="3"/><circle cx="32" cy="34" r="8" fill="none" stroke="#2e7d32" stroke-width="3"/><path d="M48 38c4 0 6-4 6-8M50 30l2-6M54 30l4-4" stroke="#2e7d32" stroke-width="3" fill="none" stroke-linecap="round"/>',
+  8: '<path d="M18 22l14 10-14 10M32 22l14 10-14 10" fill="none" stroke="#6d4c41" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+  12: '<path d="M10 22l12 10-12 10M24 22l12 10-12 10M38 22l12 10-12 10" fill="none" stroke="#e65100" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const SET_ICONS = {
+  bord: '<rect x="6" y="30" width="52" height="10" rx="3" fill="#e9c48f" stroke="#8a5a3c" stroke-width="3"/><circle cx="32" cy="22" r="8" fill="#e53935"/>',
+  fjara: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#bfe3ff"/><rect x="4" y="34" width="56" height="10" fill="#4fa3e0"/><rect x="4" y="44" width="56" height="16" rx="0" fill="#efd39b"/><circle cx="46" cy="16" r="7" fill="#ffd54f"/>',
+  skogur: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#d4ecd0"/><rect x="4" y="46" width="56" height="14" fill="#7cb342"/><rect x="18" y="30" width="5" height="18" fill="#795548"/><circle cx="20" cy="26" r="10" fill="#388e3c"/><rect x="42" y="32" width="5" height="16" fill="#795548"/><circle cx="44" cy="28" r="9" fill="#2e7d32"/>',
+  geimur: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#10152e"/><circle cx="22" cy="24" r="9" fill="#ff8a65"/><ellipse cx="22" cy="24" rx="15" ry="4" fill="none" stroke="#ffe082" stroke-width="2.5"/><circle cx="46" cy="14" r="2" fill="#fff59d"/><circle cx="50" cy="34" r="2" fill="#fff59d"/><rect x="4" y="46" width="56" height="14" fill="#8d8d99"/>',
+  eldhus: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#ffcc80"/><rect x="4" y="44" width="56" height="16" fill="#f5e6c8"/><rect x="30" y="30" width="24" height="5" fill="#a1887f"/><rect x="32" y="35" width="3" height="11" fill="#8d6e63"/><rect x="49" y="35" width="3" height="11" fill="#8d6e63"/><circle cx="38" cy="25" r="5" fill="#90a4ae"/>',
+  skip: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#bfe3ff"/><rect x="4" y="44" width="56" height="16" fill="#3f8fd2"/><path d="M12 40h40l-6 8H18z" fill="#8d6e63"/><rect x="31" y="12" width="3" height="28" fill="#6d4c41"/><path d="M34 14l14 12H34z" fill="#fafafa"/><rect x="29" y="8" width="8" height="5" fill="#212121"/>',
+};
+
+export function initUI({ onUndoChange }) {
+  updateUndo = onUndoChange;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) S = { ...S, ...JSON.parse(raw) };
+  } catch { /* nýtt myndaver */ }
+  for (const a of S.actors) buildActor(a);
+
+  $('st-shoot').addEventListener('click', () => { sfx.unlock(); shoot(); });
+  $('st-play').addEventListener('click', () => { sfx.unlock(); play(); });
+  const speed = $('st-speed');
+  const drawSpeed = () => { speed.innerHTML = `<svg viewBox="0 0 64 64">${SPEED_ICONS[S.fps]}</svg>`; };
+  drawSpeed();
+  speed.addEventListener('click', () => { S.fps = FPS[(FPS.indexOf(S.fps) + 1) % FPS.length]; drawSpeed(); save(); sfx.tick(); });
+  $('st-up').addEventListener('click', () => lift(0.25));
+  $('st-down').addEventListener('click', () => lift(-0.25));
+  $('st-wand').addEventListener('click', () => (magic ? endMagic() : startMagic()));
+  for (const b of document.querySelectorAll('#st-magic [data-style]')) {
+    b.addEventListener('click', () => (b.dataset.style === 'cancel' ? endMagic() : makeMagic(b.dataset.style)));
+  }
+  const setsEl = $('sets');
+  const setBtn = $('st-set');
+  const drawSetBtn = () => { setBtn.innerHTML = `<svg viewBox="0 0 64 64">${SET_ICONS[S.set]}</svg>`; };
+  drawSetBtn();
+  setsEl.innerHTML = SET_NAMES.map((n) => `<button type="button" data-set="${n}"><svg viewBox="0 0 64 64">${SET_ICONS[n]}</svg></button>`).join('');
+  setBtn.addEventListener('click', () => { setsEl.hidden = !setsEl.hidden; });
+  setsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-set]');
+    if (!b) return;
+    if (b.dataset.set !== S.set) {
+      pushUndo();
+      S.set = b.dataset.set;
+      save();
+      buildSet();
+      drawSetBtn();
+      for (const f of S.frames) thumbs.delete(f);
+      renderFilm();
+      sfx.whoosh();
+    }
+    setsEl.hidden = true;
+  });
+}
+
+// Fyrir prófanir.
+export const debug = { get S() { return S; }, get cursor() { return cursor; }, get selected() { return selected; } };

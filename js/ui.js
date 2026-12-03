@@ -65,7 +65,7 @@ const ICONS = {
 
 export const TOOLS = ['hand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'];
 const STAMPS = ['star', 'heart', 'circle'];
-export const ui = { tool: 'hand', stamp: 'star' };
+export const ui = { tool: 'hand', stamp: 'star', mode: 'table' };
 
 const toolsEl = $('tools');
 function toolSvg(t) {

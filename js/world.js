@@ -27,14 +27,14 @@ sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.02;
 scene.add(sun);
 
-const table = new THREE.Mesh(
+export const table = new THREE.Mesh(
   new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
   new THREE.MeshStandardMaterial({ map: makeTableTexture(), roughness: 0.9 })
 );
 table.receiveShadow = true;
 scene.add(table);
 
-const clayNormal = makeClayNormalMap();
+export const clayNormal = makeClayNormalMap();
 clayNormal.anisotropy = renderer.capabilities.getMaxAnisotropy();
 export const clayMaterial = new THREE.MeshPhysicalMaterial({
   color: '#ffffff', vertexColors: true, roughness: 0.72, metalness: 0,
@@ -91,11 +91,11 @@ export function extentWorld(b, dw) {
   return extentLocal(b, [u.x, u.y, u.z]);
 }
 
-function contactsFor(b) {
+function contactsFor(b, map = W.blobs, floor = floorAt) {
   const inv = Q(b.quat).invert();
   const list = [];
   for (const id of b.links) {
-    const o = W.blobs.get(id);
+    const o = map.get(id);
     if (!o) continue;
     const d = V(o.pos).sub(V(b.pos));
     const D = d.length();
@@ -111,7 +111,7 @@ function contactsFor(b) {
   // Borðið eða diskurinn.
   const down = new THREE.Vector3(0, -1, 0);
   const ext = extentWorld(b, down);
-  const h = b.pos[1] - floorAt(b.pos[0], b.pos[2]);
+  const h = b.pos[1] - floor(b.pos[0], b.pos[2]);
   if (h < ext) {
     const t = Math.max(h, 0.3 * ext);
     const discR = Math.sqrt(Math.max(ext * ext - t * t, 1e-4));
@@ -119,6 +119,53 @@ function contactsFor(b) {
     list.push({ u: [u.x, u.y, u.z], t, discR, band: 0.35 * discR, bulge: 0.08 * discR });
   }
   return list;
+}
+
+/**
+ * Býr til þrívíddarhóp úr lista af klípum (t.d. leikara eða leikmuni). Staða klípanna
+ * er miðað við hópinn og gólfið er í y = 0.
+ */
+export function buildGroupMeshes(list) {
+  const map = new Map(list.map((b) => [b.id, b]));
+  const group = new THREE.Group();
+  for (const b of list) {
+    const m = new THREE.Mesh(buildBlobGeometry(b, contactsFor(b, map, () => 0)), clayMaterial);
+    m.position.set(b.pos[0], b.pos[1], b.pos[2]);
+    m.quaternion.set(b.quat[0], b.quat[1], b.quat[2], b.quat[3]);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  return group;
+}
+
+/** Felur eða sýnir leirborðið (borð, snúningsdisk og klípur). */
+export function setTableVisible(v) {
+  table.visible = v;
+  disc.visible = v;
+  for (const m of W.meshes.values()) m.visible = v;
+  scene.background = new THREE.Color('#f3e6cf');
+  requestRender();
+}
+
+/** Teiknar senuna frá myndavél í lítinn myndflöt og skilar sem dataURL. */
+export function renderToDataURL(cam, w, h, type = 'image/jpeg') {
+  const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 });
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  renderer.setRenderTarget(rt);
+  renderer.render(scene, cam);
+  const px = new Uint8Array(w * h * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+  renderer.setRenderTarget(null);
+  rt.dispose();
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  ctx.putImageData(img, 0, 0);
+  requestRender();
+  return cv.toDataURL(type, 0.8);
 }
 
 export function syncMesh(b) {

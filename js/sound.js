@@ -137,6 +137,13 @@ export function unstick() {
   noiseBurst({ f0: 800, f1: 1600, q: 2, peak: 0.12, d: 0.08 });
 }
 
+/** Myndavél smellir. */
+export function shutter() {
+  noiseBurst({ f0: 4000, f1: 2000, q: 1.2, peak: 0.22, a: 0.002, d: 0.04 });
+  noiseBurst({ f0: 2500, f1: 1200, q: 1.2, peak: 0.18, a: 0.002, d: 0.05, delay: 0.07 });
+  tone({ f0: 900, f1: 500, peak: 0.06, d: 0.04, delay: 0.07 });
+}
+
 /** Snúningsdiskur. */
 export function tick() {
   tone({ f0: 1400, f1: 1300, peak: 0.05, d: 0.03 });

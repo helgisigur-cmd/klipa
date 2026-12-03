@@ -3,7 +3,11 @@
 Leirapp fyrir krakka á spjaldtölvum og símum. Krakkar leira með fingrunum og búa
 síðar til stuttar leirmyndir ramma fyrir ramma.
 
-## Staðan: Áfangi 1, Leirborðið
+## Staðan: Áfangi 2, Myndaverið
+
+Efst til hægri er skipt á milli **leirborðsins** (höndin) og **myndaversins** (myndavélin).
+
+### Leirborðið (Áfangi 1)
 
 **Leirdósir** (neðst): 12 litir og þrír húðlitir. Haltu fingri á dós; því lengur, því stærri
 klípa. Dragðu hana út á borðið, eða slepptu í dósinni og þá skoppar hún upp á borðið.
@@ -32,6 +36,25 @@ Stóri afturkallshnappurinn er efst til vinstri. Allt vistast sjálfkrafa á tæ
 
 **Lokið þegar:** fimm ára barn býr til leirkarl með augum og augabrúnum á innan við 10 mínútum.
 
+### Myndaverið (Áfangi 2)
+
+| Hnappur / hreyfing | Hvað gerist |
+| --- | --- |
+| Draga leirhlut af hillunni á sviðið | Hann verður leikari |
+| Draga leikara | Færir hann; hann snýr sér í áttina sem hann fer |
+| Tveir fingur á leikara | Snúa honum |
+| Draga leikara upp á hilluna | Tekur hann af sviðinu |
+| Draga bakgrunninn | Færir myndavélina aðeins til |
+| Sviðsmynd (efst til vinstri) | Autt borð, fjara, skógur, geimur, eldhús eða skip |
+| Örvar upp og niður | Lyfta leikara (fljúga, hoppa) |
+| Rauði myndavélarhnappurinn | Tekur mynd; *klikk* og blossi |
+| Filmuræman | Allar myndirnar; ýttu á mynd til að breyta henni, afrita eða eyða |
+| Laukhúð | Fyrri myndin sést gegnsæ svo auðvelt er að færa leikarann aðeins |
+| Spila | Spilar myndina; hraðahnappurinn skiptir á milli 6, 8 og 12 mynda á sekúndu |
+| Töfrasproti | Veldu leikara, ýttu á sprotann, dragðu leikarann þangað sem hann á að fara og veldu **hopp**, **labb** eða **svif**; appið býr til allar myndirnar á milli |
+
+**Lokið þegar:** barn býr til leirmynd af leirkarli sem hoppar yfir sviðið.
+
 ## Keyra
 
 Appið er hreint vefapp (PWA) án byggingarskrefs. three.js er í `vendor/`.
@@ -48,7 +71,8 @@ og notkun án nets virki. Í Chrome á Android: valmynd → *Bæta við heimaskj
 
 | Skrá | Hlutverk |
 | --- | --- |
-| `js/main.js` | Snerting, grunnhreyfingar og verkfæri |
+| `js/main.js` | Snerting, grunnhreyfingar, verkfæri og skipting milli hama |
+| `js/studio.js` | Myndaverið: sviðsmyndir, leikarar, rammar, laukhúð, spilun og töfrahreyfing |
 | `js/world.js` | Senan, klípur og leirhlutir, snúningsdiskur, afturkall og vistun |
 | `js/ui.js` | Leirdósir, verkfærabakki og hillan |
 | `js/clay.js` | Lögun og litur klípu: kúla/pylsa/plata, ójöfnur, holur, oddar, rásir, skurðir, marmari |

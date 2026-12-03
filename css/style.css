@@ -176,3 +176,203 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   .tub::after { inset: 6px; }
   #tubs { left: 76px; right: 76px; bottom: 4px; padding: 6px 4px; }
 }
+
+/* ---------- Ham: leirborð / myndaver ---------- */
+#top { right: calc(160px + env(safe-area-inset-right)); }
+#modes {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 24px;
+  background: rgba(255, 250, 240, 0.85);
+  box-shadow: 0 6px 16px rgba(80, 50, 20, 0.2);
+}
+#modes button {
+  width: 62px;
+  height: 62px;
+  border: none;
+  border-radius: 18px;
+  padding: 7px;
+  background: transparent;
+  opacity: 0.55;
+  touch-action: manipulation;
+  transition: transform 0.1s, opacity 0.15s;
+}
+#modes button svg { width: 100%; height: 100%; display: block; }
+#modes button.on { opacity: 1; background: #ffe2a8; box-shadow: inset 0 0 0 3px #f2b54a; }
+#tools { top: calc(50% + 40px); max-height: calc(100% - 200px); }
+
+#studio { display: none; }
+body.studio #studio { display: block; }
+body.studio #tools, body.studio #tubs { display: none; }
+
+.sbtn, #st-shoot, #st-magic button, #sets button {
+  border: none;
+  touch-action: manipulation;
+  transition: transform 0.08s;
+}
+.sbtn svg, #st-shoot svg, #st-magic svg, #sets svg { width: 100%; height: 100%; display: block; }
+.sbtn {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  padding: 8px;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 5px 0 #d9c3a0, 0 8px 14px rgba(80, 50, 20, 0.2);
+}
+.sbtn:active, #st-shoot:active { transform: translateY(3px); }
+.sbtn.on { background: #ffe2a8; box-shadow: inset 0 0 0 3px #f2b54a; }
+
+#st-left, #st-right {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+#st-left { left: calc(16px + env(safe-area-inset-left)); }
+#st-right { right: calc(16px + env(safe-area-inset-right)); top: calc(50% + 20px); }
+#st-shoot {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  padding: 16px;
+  background: #ef5350;
+  box-shadow: 0 7px 0 #b71c1c, 0 12px 20px rgba(80, 20, 20, 0.35);
+}
+#st-play .st { display: none; }
+body.playing #st-play .st { display: inline; }
+body.playing #st-play .pl { display: none; }
+body.playing #st-left, body.playing #st-shoot, body.playing #st-speed, body.playing #top, body.playing #modes { opacity: 0.25; pointer-events: none; }
+
+#film {
+  position: fixed;
+  left: calc(100px + env(safe-area-inset-left));
+  right: calc(140px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  height: 96px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #2b2b2b;
+  background-image:
+    repeating-linear-gradient(90deg, #f4efe4 0 8px, transparent 8px 18px),
+    repeating-linear-gradient(90deg, #f4efe4 0 8px, transparent 8px 18px);
+  background-size: 100% 6px, 100% 6px;
+  background-position: 0 3px, 0 calc(100% - 3px);
+  background-repeat: no-repeat;
+  background-color: #2b2b2b;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+#film::-webkit-scrollbar { display: none; }
+.frame {
+  flex: none;
+  position: relative;
+  width: 112px;
+  height: 70px;
+  border-radius: 6px;
+  background: #555 center / cover no-repeat;
+  outline: 3px solid transparent;
+  transition: outline-color 0.1s;
+}
+.frame.on { outline-color: #ffca28; }
+.frame.playhead { outline-color: #66bb6a; }
+.frame.live {
+  background: repeating-linear-gradient(45deg, #444 0 10px, #4c4c4c 10px 20px);
+  display: grid;
+  place-items: center;
+}
+.frame.live::after {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ef5350;
+  box-shadow: 0 0 0 5px rgba(239, 83, 80, 0.35);
+}
+.mini {
+  position: absolute;
+  top: -4px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  padding: 7px;
+  background: #fffaf0;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
+}
+.mini svg { width: 100%; height: 100%; display: block; }
+.mini.copy { left: -6px; }
+.mini.del { right: -6px; }
+
+#st-magic {
+  position: fixed;
+  left: 50%;
+  bottom: calc(118px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 26px;
+  background: rgba(255, 250, 240, 0.95);
+  box-shadow: 0 8px 20px rgba(80, 50, 20, 0.3);
+  animation: pop 0.35s ease-out;
+}
+#st-magic[hidden], #sets[hidden] { display: none; }
+#st-magic button {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  padding: 8px;
+  background: #fff3d6;
+}
+#sets {
+  position: fixed;
+  left: calc(100px + env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, 92px);
+  gap: 10px;
+  padding: 12px;
+  border-radius: 24px;
+  background: rgba(255, 250, 240, 0.96);
+  box-shadow: 0 8px 24px rgba(80, 50, 20, 0.3);
+}
+#sets button { width: 92px; height: 92px; border-radius: 16px; padding: 4px; background: transparent; }
+
+#flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+#flash.go { animation: flash 0.35s ease-out; }
+@keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+@media (max-height: 500px) {
+  #modes button { width: 46px; height: 46px; padding: 5px; border-radius: 13px; }
+  #top { right: 124px; }
+  #tools { top: calc(50% + 30px); max-height: calc(100% - 80px); }
+  .sbtn { width: 50px; height: 50px; padding: 6px; border-radius: 14px; }
+  #st-left, #st-right { gap: 8px; }
+  #st-shoot { width: 76px; height: 76px; padding: 12px; }
+  #film { height: 64px; left: 76px; right: 104px; bottom: 4px; }
+  .frame { width: 80px; height: 50px; }
+  .mini { width: 32px; height: 32px; padding: 5px; }
+  #st-magic { bottom: 76px; }
+  #st-magic button { width: 58px; height: 58px; }
+  #sets { left: 76px; grid-template-columns: repeat(3, 64px); }
+  #sets button { width: 64px; height: 64px; }
+}
