@@ -6,6 +6,10 @@ import { W, V, Q, DISC } from './world.js';
 import { paramDir, mixedColor } from './clay.js';
 import * as sfx from './sound.js';
 import * as studio from './studio.js';
+import * as wire from './wire.js';
+// Vinnusvæði önnur en leirborðið.
+const SPACES = { studio, wire };
+const space = () => SPACES[ui.mode];
 import {
   ui, COLORS, renderTubs, renderTools, renderShelf, addToShelf, tubAt, overShelf, popTub, setHint,
 } from './ui.js';
@@ -209,7 +213,7 @@ function launchFromTub(s) {
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   sfx.unlock();
-  if (ui.mode === 'studio') { studio.pointerDown(e); return; }
+  if (space()) { space().pointerDown(e); return; }
   const x = e.clientX, y = e.clientY, pid = e.pointerId;
   const before = w.snapshot();
   const tool = ui.tool;
@@ -250,6 +254,7 @@ canvas.addEventListener('pointerdown', (e) => {
 
 window.addEventListener('pointermove', (e) => {
   studio.pointerMove(e);
+  wire.pointerMove(e);
   const s = active.get(e.pointerId);
   if (!s) return;
   const x = e.clientX, y = e.clientY;
@@ -273,6 +278,7 @@ window.addEventListener('pointermove', (e) => {
 
 function endPointer(e) {
   studio.pointerUp(e, overShelf);
+  wire.pointerUp(e);
   const s = active.get(e.pointerId);
   if (!s) return;
   active.delete(e.pointerId);
@@ -564,6 +570,7 @@ function toShelf(s) {
 function fromShelf(e, item) {
   sfx.unlock();
   if (ui.mode === 'studio') { studio.addActor(e, item); return; }
+  if (ui.mode === 'wire') { wire.load(e, item); return; }
   const before = w.snapshot();
   const p = w.rayPlane(e.clientX, e.clientY + 60, LIFT) || new THREE.Vector3();
   const idMap = new Map();
@@ -910,8 +917,8 @@ function spinMove(s, x, y) {
 // ---------- Afturkall og ræsing ----------
 undoBtn.addEventListener('click', () => {
   sfx.unlock();
-  if (ui.mode === 'studio') {
-    if (studio.undo()) { sfx.whoosh(); sfx.buzz(15); }
+  if (space()) {
+    if (space().undo()) { sfx.whoosh(); sfx.buzz(15); }
     return;
   }
   if (active.size || w.tweening()) return;
@@ -922,7 +929,7 @@ undoBtn.addEventListener('click', () => {
   }
 });
 
-const updateUndo = () => { undoBtn.disabled = !(ui.mode === 'studio' ? studio.canUndo() : w.canUndo()); };
+const updateUndo = () => { undoBtn.disabled = !(space() ? space().canUndo() : w.canUndo()); };
 w.onChange(() => {
   updateUndo();
   setHint(W.blobs.size === 0 && active.size === 0);
@@ -931,6 +938,7 @@ w.onChange(() => {
 function layout() {
   w.layoutCamera();
   studio.onResize();
+  wire.onResize();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   fx.width = window.innerWidth * dpr;
   fx.height = window.innerHeight * dpr;
@@ -939,18 +947,18 @@ window.addEventListener('resize', layout);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
-// ---------- Hamir: leirborð og myndaver ----------
+// ---------- Hamir: leirborð, vírgrind og myndaver ----------
 const modeBtns = [...document.querySelectorAll('#modes [data-mode]')];
 function setMode(m) {
   if (m === ui.mode) return;
   if (active.size || w.tweening()) return;
-  if (ui.mode === 'studio') studio.exit();
+  if (space()) space().exit();
   ui.mode = m;
-  document.body.classList.toggle('studio', m === 'studio');
+  for (const k of Object.keys(SPACES)) document.body.classList.toggle(k, m === k);
   for (const b of modeBtns) b.classList.toggle('on', b.dataset.mode === m);
-  if (m === 'studio') {
+  if (space()) {
     w.setTableVisible(false);
-    studio.enter();
+    space().enter();
     setHint(false);
   } else {
     w.setTableVisible(true);
@@ -963,7 +971,9 @@ function setMode(m) {
 }
 for (const b of modeBtns) b.addEventListener('click', () => { sfx.unlock(); setMode(b.dataset.mode); });
 studio.initUI({ onUndoChange: updateUndo });
+wire.initUI({ onUndoChange: updateUndo });
 window.__studio = studio.debug;
+window.__wire = wire.debug;
 
 layout();
 w.load();
@@ -971,7 +981,7 @@ renderTubs(W.custom);
 renderTools(() => sfx.unlock());
 renderShelf(fromShelf);
 setHint(W.blobs.size === 0);
-try { if (localStorage.getItem('klipa.hamur') === 'studio') setMode('studio'); } catch { /* */ }
+try { const m = localStorage.getItem('klipa.hamur'); if (SPACES[m]) setMode(m); } catch { /* */ }
 w.start();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

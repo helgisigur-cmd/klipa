@@ -101,7 +101,7 @@ const MAX_SHELF = 12;
 const shelfEl = $('shelf');
 export let shelf = [];
 try { shelf = JSON.parse(localStorage.getItem(SHELF_KEY) || '[]'); } catch { shelf = []; }
-const saveShelf = () => { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch { /* fullt */ } };
+export const saveShelf = () => { try { localStorage.setItem(SHELF_KEY, JSON.stringify(shelf)); } catch { /* fullt */ } };
 
 let onShelfDown = null;
 export function renderShelf(handler) {
@@ -109,7 +109,7 @@ export function renderShelf(handler) {
   shelfEl.textContent = '';
   shelf.forEach((item, i) => {
     const d = document.createElement('div');
-    d.className = 'shelf-item';
+    d.className = 'shelf-item' + (item.rig && item.rig.pushed ? ' rigged' : '');
     d.style.backgroundImage = `url(${item.thumb})`;
     d.addEventListener('pointerdown', (e) => { e.preventDefault(); if (onShelfDown) onShelfDown(e, item, i); });
     shelfEl.appendChild(d);

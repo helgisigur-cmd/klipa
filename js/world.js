@@ -91,7 +91,7 @@ export function extentWorld(b, dw) {
   return extentLocal(b, [u.x, u.y, u.z]);
 }
 
-function contactsFor(b, map = W.blobs, floor = floorAt) {
+export function contactsFor(b, map = W.blobs, floor = floorAt) {
   const inv = Q(b.quat).invert();
   const list = [];
   for (const id of b.links) {

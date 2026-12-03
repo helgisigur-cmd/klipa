@@ -28,6 +28,9 @@
     <button type="button" data-mode="table" class="on" aria-label="Leirborðið">
       <svg viewBox="0 0 64 64"><path d="M20 36c-4-10-2-20 4-22 4-1 6 3 6 8V12c0-5 8-5 8 0v10-6c0-5 8-5 8 0v10-4c0-5 8-5 8 0v14c0 12-8 20-18 20-8 0-12-4-16-10l-8-12c-2-4 2-7 6-4z" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="3" stroke-linejoin="round"/></svg>
     </button>
+    <button type="button" data-mode="wire" aria-label="Vírgrindin">
+      <svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M32 14v20M32 34l-10 18M32 34l10 18M32 20l-14 10M32 20l14 10"/></g><circle cx="32" cy="10" r="6" fill="#ffca28"/><circle cx="18" cy="30" r="4.5" fill="#42a5f5"/><circle cx="46" cy="30" r="4.5" fill="#ef5350"/><circle cx="22" cy="52" r="4.5" fill="#42a5f5"/><circle cx="42" cy="52" r="4.5" fill="#ef5350"/><circle cx="32" cy="34" r="4.5" fill="#66bb6a"/></svg>
+    </button>
     <button type="button" data-mode="studio" aria-label="Myndaverið">
       <svg viewBox="0 0 64 64"><rect x="6" y="18" width="40" height="30" rx="6" fill="#455a64"/><path d="M46 28l12-7v22l-12-7z" fill="#455a64"/><circle cx="18" cy="12" r="7" fill="#e53935"/><circle cx="34" cy="12" r="7" fill="#e53935"/><circle cx="26" cy="33" r="7" fill="#90caf9"/></svg>
     </button>
@@ -72,6 +75,21 @@
       </button>
     </div>
     <div id="sets" hidden></div>
+  </div>
+  <div id="wire">
+    <div id="wr-tpl">
+      <button type="button" class="sbtn" data-tpl="karl" aria-label="Karl"><svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M32 16v20M32 36l-9 18M32 36l9 18M32 22l-13 9M32 22l13 9"/></g><circle cx="32" cy="11" r="7" fill="#ffca28"/></svg></button>
+      <button type="button" class="sbtn" data-tpl="dyr" aria-label="Dýr"><svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M14 30h30M44 30l8-10M14 30l-8-8M18 30v22M42 30v22M14 30v22M46 30v22"/></g><circle cx="54" cy="18" r="6" fill="#ffca28"/></svg></button>
+      <button type="button" class="sbtn" data-tpl="fugl" aria-label="Fugl"><svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M12 38h24l8-14M24 38l-10-18M24 38l12-20M26 38v14M30 38v14"/></g><circle cx="46" cy="20" r="6" fill="#ffca28"/></svg></button>
+      <button type="button" class="sbtn" data-tpl="ormur" aria-label="Ormur"><svg viewBox="0 0 64 64"><path d="M6 40q8-14 16 0t16 0t16-6" fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"/><circle cx="56" cy="32" r="6" fill="#ffca28"/><circle cx="22" cy="40" r="4" fill="#66bb6a"/><circle cx="38" cy="40" r="4" fill="#66bb6a"/></svg></button>
+      <button type="button" class="sbtn" data-tpl="fiskur" aria-label="Fiskur"><svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M16 32h30M16 32l-8-10M16 32l-8 10M32 32v-14M32 32l-4 10"/></g><circle cx="50" cy="32" r="6" fill="#ffca28"/></svg></button>
+    </div>
+    <div id="wr-right">
+      <button id="wr-mirror" type="button" class="sbtn on" aria-label="Spegill"><svg viewBox="0 0 64 64"><path d="M32 6v52" stroke="#90a4ae" stroke-width="3" stroke-dasharray="5 4"/><path d="M26 20L10 32l16 12z" fill="#42a5f5"/><path d="M38 20l16 12-16 12z" fill="#ef5350"/></svg></button>
+      <button id="wr-push" type="button" aria-label="Þrýsta vírnum inn"><svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="24" ry="12" fill="#e57373"/><path d="M32 4v34" stroke="#cfd8dc" stroke-width="5" stroke-linecap="round"/><path d="M22 28l10 12 10-12" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="wr-reset" type="button" class="sbtn" aria-label="Rétta úr" hidden><svg viewBox="0 0 64 64"><g fill="none" stroke="#78909c" stroke-width="4" stroke-linecap="round"><path d="M32 16v22M32 38l-6 16M32 38l6 16M32 22H16M32 22h16"/></g><circle cx="32" cy="10" r="6" fill="#ffca28"/></svg></button>
+    </div>
+    <div id="wr-empty"><svg viewBox="0 0 64 64"><path d="M32 54V14M18 28l14-14 14 14" fill="none" stroke="#a06d3e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
   </div>
   <div id="flash"></div>
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>

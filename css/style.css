@@ -376,3 +376,68 @@ body.playing #st-left, body.playing #st-shoot, body.playing #st-speed, body.play
   #sets { left: 76px; grid-template-columns: repeat(3, 64px); }
   #sets button { width: 64px; height: 64px; }
 }
+
+/* ---------- Vírgrindin ---------- */
+#modes button[data-mode] { flex: none; }
+#top { right: calc(228px + env(safe-area-inset-right)); }
+#wire { display: none; }
+body.wire #wire { display: block; }
+body.wire #tools, body.wire #tubs { display: none; }
+#wr-tpl, #wr-right {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#wr-tpl { left: calc(16px + env(safe-area-inset-left)); top: calc(50% + 40px); }
+#wr-right { right: calc(16px + env(safe-area-inset-right)); top: calc(50% + 30px); }
+#wr-right [hidden] { display: none; }
+#wr-push {
+  width: 104px;
+  height: 104px;
+  border: none;
+  border-radius: 50%;
+  padding: 14px;
+  background: #fffaf0;
+  box-shadow: 0 7px 0 #d9c3a0, 0 12px 20px rgba(80, 50, 20, 0.3);
+  touch-action: manipulation;
+  transition: transform 0.15s;
+}
+#wr-push svg { width: 100%; height: 100%; display: block; }
+#wr-push.on { background: #ffe2a8; box-shadow: inset 0 0 0 4px #f2b54a, 0 4px 0 #d9c3a0; }
+#wr-push.on svg { transform: rotate(180deg); }
+#wr-push:disabled { opacity: 0.35; }
+#wr-empty {
+  position: fixed;
+  left: 50%;
+  top: 130px;
+  width: 90px;
+  height: 90px;
+  margin-left: -45px;
+  animation: bob 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+#wr-empty[hidden] { display: none; }
+@keyframes bob { 50% { transform: translateY(-16px); } }
+.shelf-item.rigged { position: relative; }
+.shelf-item.rigged::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fffaf0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2378909c' stroke-width='6' stroke-linecap='round'%3E%3Cpath d='M32 16v20M32 36l-9 18M32 36l9 18M32 22l-13 9M32 22l13 9'/%3E%3C/g%3E%3Ccircle cx='32' cy='11' r='8' fill='%23ffca28'/%3E%3C/svg%3E") center / 80% no-repeat;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-height: 500px) {
+  #top { right: 176px; }
+  #wr-tpl { gap: 6px; top: calc(50% + 24px); }
+  #wr-push { width: 76px; height: 76px; padding: 10px; }
+  #wr-empty { top: 80px; width: 64px; height: 64px; margin-left: -32px; }
+}

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as w from './world.js';
 import * as sfx from './sound.js';
+import * as R from './rig.js';
 
 const KEY = 'klipa.myndaver';
 const BOUNDS = { x: 6, zMin: -3, zMax: 3.5, yMax: 3 };
@@ -178,45 +179,44 @@ function placeCamera() {
 function buildActor(a) {
   const old = actorObjs.get(a.id);
   if (old) { actorsGroup.remove(old.pivot); ghostsGroup.remove(old.ghost); }
+  const rig = a.rig && a.rig.pushed ? a.rig : null;
+  const geos = R.buildGeometries(a.blobs, rig);
+  const main = R.buildFigure(a.blobs, rig, w.clayMaterial, geos);
+  const gh = R.buildFigure(a.blobs, rig, ghostMat, geos);
   const pivot = new THREE.Group();
-  const inner = w.buildGroupMeshes(a.blobs);
-  pivot.add(inner);
+  pivot.add(main.group);
   pivot.userData.actorId = a.id;
   const ghost = new THREE.Group();
-  const gi = new THREE.Group();
-  inner.children.forEach((m) => {
-    const g = new THREE.Mesh(m.geometry, ghostMat);
-    g.position.copy(m.position);
-    g.quaternion.copy(m.quaternion);
-    gi.add(g);
-  });
-  ghost.add(gi);
+  ghost.add(gh.group);
   ghost.visible = false;
   actorsGroup.add(pivot);
   ghostsGroup.add(ghost);
   // Stærð til að teikna hring og tína.
-  const box = new THREE.Box3().setFromObject(inner);
-  a._r = Math.max(0.4, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
-  actorObjs.set(a.id, { pivot, ghost });
+  const { min, max } = R.figureBox(a.blobs);
+  a._r = Math.max(0.4, Math.hypot(max[0] - min[0], max[2] - min[2]) / 2);
+  a._fwd = rig ? R.forwardAngle(rig) : 0;
+  actorObjs.set(a.id, { pivot, ghost, meshes: main.meshes, gmeshes: gh.meshes, bones: main.bones, gbones: gh.bones });
 }
 
-function applyTo(obj, p) {
+function applyTo(obj, p, bones) {
+  if (bones) R.applyPose(bones, p[6]);
   obj.position.set(p[0], p[1], p[2]);
   obj.rotation.set(0, p[3], p[4], 'YXZ');
   const sq = p[5] ?? 1;
   obj.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
 }
-const poseOf = (a) => [a.x, a.y, a.z, a.ry, a.rz || 0, a.sq || 1];
-function setPose(a, p) { [a.x, a.y, a.z, a.ry, a.rz, a.sq] = [p[0], p[1], p[2], p[3], p[4] || 0, p[5] || 1]; }
+const poseOf = (a) => [a.x, a.y, a.z, a.ry, a.rz || 0, a.sq || 1, a.pose || null];
+function setPose(a, p) { [a.x, a.y, a.z, a.ry, a.rz, a.sq, a.pose] = [p[0], p[1], p[2], p[3], p[4] || 0, p[5] || 1, p[6] || null]; }
 
 function syncActors() {
   for (const a of S.actors) {
     const o = actorObjs.get(a.id);
     if (!o) continue;
     o.pivot.visible = !a.hidden;
-    applyTo(o.pivot, poseOf(a));
+    applyTo(o.pivot, poseOf(a), o.bones);
   }
   updateRing();
+  updateWire();
   w.requestRender();
 }
 
@@ -229,6 +229,30 @@ function updateRing() {
   }
 }
 
+// Vírgrind valins leikara: liðahnappar sem hægt er að draga til að beygja hann.
+let wireView = null, wireFor = null;
+function updateWire() {
+  const a = S.actors.find((x) => x.id === selected);
+  const o = a && actorObjs.get(a.id);
+  const want = a && !a.hidden && !playing && !magic && o && o.bones ? a : null;
+  if (wireFor !== want || (want && wireView && wireView.bones !== o.bones)) {
+    if (wireView) { root.remove(wireView.group); wireView.dispose(); }
+    wireView = null;
+    wireFor = want;
+    if (want) {
+      wireView = new R.WireView(want.rig);
+      wireView.bones = o.bones;
+      wireView.ballPx = window.innerHeight < 500 ? 8 : 10;
+      wireView.hide.add(R.rootOf(want.rig));
+      root.add(wireView.group);
+    }
+  }
+  if (wireView) {
+    o.pivot.updateMatrixWorld(true);
+    wireView.update((i) => o.bones[i].getWorldPosition(new THREE.Vector3()), w.camera, window.innerHeight);
+  }
+}
+
 // Laukhúð: fyrri rammi sést gegnsær.
 function updateGhosts() {
   const prev = cursor === null ? S.frames[S.frames.length - 1] : S.frames[cursor - 1];
@@ -238,9 +262,9 @@ function updateGhosts() {
     const p = prev && prev.a[a.id];
     const isMagic = magic && magic.id === a.id;
     o.ghost.visible = !playing && (isMagic || !!p);
-    o.ghost.children[0].children.forEach((m) => { m.material = isMagic ? magicMat : ghostMat; });
-    if (isMagic) applyTo(o.ghost, magic.start);
-    else if (p) applyTo(o.ghost, p);
+    o.gmeshes.forEach((m) => { m.material = isMagic ? magicMat : ghostMat; });
+    if (isMagic) applyTo(o.ghost, magic.start, o.gbones);
+    else if (p) applyTo(o.ghost, p, o.gbones);
   }
   w.requestRender();
 }
@@ -425,7 +449,9 @@ function makeMagic(style) {
   const p0 = magic.start, p1 = poseOf(a);
   const dx = p1[0] - p0[0], dz = p1[2] - p0[2];
   const dist = Math.hypot(dx, dz);
-  const face = dist > 0.2 ? Math.atan2(dx, dz) : p0[3];
+  const face = dist > 0.2 ? Math.atan2(dx, dz) - (a._fwd || 0) : p0[3];
+  const rig = a.rig && a.rig.pushed ? a.rig : null;
+  const nb = rig ? rig.joints.length : 0;
   const N = clamp(Math.round(dist * 4) + 6, 8, 30);
   const base = currentFrame();
   const startF = JSON.parse(JSON.stringify(base));
@@ -447,15 +473,22 @@ function makeMagic(style) {
     } else if (style === 'walk') {
       const ph = Math.sin(Math.PI * steps * t);
       y += Math.abs(ph) * 0.12;
-      rz = ph * 0.14;
+      rz = ph * (rig ? 0.05 : 0.14);
       if (k === N) rz = 0;
     } else {
       e = t * t * (3 - 2 * t);
       y += Math.sin(Math.PI * t) * 0.8;
       ry = p0[3] + angleDiff(p0[3], p1[3]) * e;
     }
+    let pose = null;
+    if (rig) {
+      // Grindin hreyfist líka: fætur labba, hendur sveiflast, vængir blaka.
+      const env = Math.min(1, t * 5, (1 - t) * 5);
+      const ph = style === 'walk' ? (steps * t) / 2 : style === 'hop' ? (t * hops) % 1 : t * 3;
+      pose = R.gait(rig, style, ph, k === N ? 0 : env, R.lerpPose(p0[6], p1[6], e, nb));
+    }
     const f = JSON.parse(JSON.stringify(base));
-    f.a[a.id] = [p0[0] + dx * e, y, p0[2] + dz * e, ry, rz, sq];
+    f.a[a.id] = [p0[0] + dx * e, y, p0[2] + dz * e, ry, rz, sq, pose];
     list.push(f);
   }
   if (cursor === null) S.frames.push(...list);
@@ -502,6 +535,19 @@ function pickActor(x, y) {
 export function pointerDown(e) {
   if (playing) { stop(); return; }
   const x = e.clientX, y = e.clientY;
+  if (wireView && wireFor && !touches.size) {
+    const j = wireView.pick(x, y, w.toScreen, window.innerHeight < 500 ? 26 : 32);
+    if (j >= 0) {
+      pushUndo();
+      const o = actorObjs.get(wireFor.id);
+      const n = new THREE.Vector3();
+      w.camera.getWorldDirection(n);
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(n, o.bones[j].getWorldPosition(new THREE.Vector3()));
+      touches.set(e.pointerId, { mode: 'bend', actor: wireFor, j, plane, x, y });
+      sfx.pick();
+      return;
+    }
+  }
   const a = pickActor(x, y);
   if (a) {
     const other = [...touches.values()].find((t) => t.actor === a);
@@ -537,9 +583,17 @@ export function pointerMove(e) {
     const mx = nx - a.x, mz = nz - a.z;
     t.moved += Math.hypot(mx, mz);
     // Leikarinn snýr sér í hreyfingarátt, eins og leikfang.
-    if (t.moved > 0.4 && Math.hypot(mx, mz) > 0.015) a.ry += angleDiff(a.ry, Math.atan2(mx, mz)) * 0.25;
+    if (t.moved > 0.4 && Math.hypot(mx, mz) > 0.015) a.ry += angleDiff(a.ry, Math.atan2(mx, mz) - (a._fwd || 0)) * 0.25;
     a.x = nx; a.z = nz;
     syncActors();
+  } else if (t.mode === 'bend') {
+    const a = t.actor, o = actorObjs.get(a.id);
+    const p = w.setRay(x, y).intersectPlane(t.plane, new THREE.Vector3());
+    if (!p || !o) return;
+    R.ik(a.rig, o.bones, t.j, p);
+    a.pose = R.readPose(o.bones);
+    updateWire();
+    w.requestRender();
   } else if (t.mode === 'twist') {
     const p = t.partner;
     const ang = Math.atan2(y - p.y, x - p.x);
@@ -565,6 +619,7 @@ export function pointerUp(e, overShelf) {
   const t = touches.get(e.pointerId);
   if (!t) return;
   touches.delete(e.pointerId);
+  if (t.mode === 'bend') { sfx.thud(); storeEdit(); return; }
   if (t.mode === 'move' || t.mode === 'twist') {
     if (t.mode === 'move' && overShelf(e.clientX, e.clientY)) { removeActor(t.actor); return; }
     if (t.mode === 'move' && t.moved < 0.02) { undoStack.pop(); updateUndo(); return; }
@@ -580,6 +635,7 @@ export function addActor(e, item) {
   const p = w.rayPlane(e.clientX, e.clientY + 140, 0) || new THREE.Vector3();
   const a = {
     id: S.nextActor++, blobs: JSON.parse(JSON.stringify(item.blobs)),
+    rig: item.rig && item.rig.pushed ? JSON.parse(JSON.stringify(item.rig)) : null,
     x: clamp(p.x, -BOUNDS.x, BOUNDS.x), y: 0, z: clamp(p.z, BOUNDS.zMin, BOUNDS.zMax), ry: 0, rz: 0, sq: 1,
   };
   S.actors.push(a);

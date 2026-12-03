@@ -3,9 +3,10 @@
 Leirapp fyrir krakka á spjaldtölvum og símum. Krakkar leira með fingrunum og búa
 síðar til stuttar leirmyndir ramma fyrir ramma.
 
-## Staðan: Áfangi 2, Myndaverið
+## Staðan: Áfangi 3, Vírgrindin
 
-Efst til hægri er skipt á milli **leirborðsins** (höndin) og **myndaversins** (myndavélin).
+Efst til hægri er skipt á milli **leirborðsins** (höndin), **vírgrindarinnar** (vírkarlinn) og
+**myndaversins** (myndavélin).
 
 ### Leirborðið (Áfangi 1)
 
@@ -55,6 +56,23 @@ Stóri afturkallshnappurinn er efst til vinstri. Allt vistast sjálfkrafa á tæ
 
 **Lokið þegar:** barn býr til leirmynd af leirkarli sem hoppar yfir sviðið.
 
+### Vírgrindin (Áfangi 3)
+
+1. **Sækja leirhlut:** pikkaðu á leirhlut á hillunni. Grind fyrir karl birtist strax ofan á honum.
+2. **Velja grind** (vinstra megin): karl, dýr á fjórum fótum, fugl, ormur eða fiskur.
+3. **Draga liðina á sinn stað:** litríkir hnappar; blár er vinstri hlið, rauður hægri, grænn miðja og
+   gulur höfuð. Spegillinn (hægra megin) lætur hina hliðina fylgja.
+4. **Þrýsta vírnum inn** (stóri hnappurinn): appið reiknar hvaða leir fylgir hvaða lið. Litlar klípur
+   (augu, nef, eyru) fylgja einum lið í heilu lagi svo þær detta ekki af.
+5. **Prófa:** dragðu í hönd, fót eða höfuð og leirkarlinn beygir sig. Hnappurinn undir réttir úr honum.
+   Ef klípa fylgir vitlausum lið: pikkaðu á klípuna (hún lýsist upp) og svo á réttan lið.
+
+Leirhlutur með vírgrind fær lítið merki á hillunni. Í myndaverinu sjást liðirnir á völdum leikara og
+hægt er að beygja hann á milli mynda. Töfrahreyfingin hreyfir þá líka grindina: fætur labba,
+hendur sveiflast, vængir blaka og ormar hlykkjast.
+
+**Lokið þegar:** átta ára barn lætur leirkarl veifa og labba án þess að eyru eða augu detti af.
+
 ## Keyra
 
 Appið er hreint vefapp (PWA) án byggingarskrefs. three.js er í `vendor/`.
@@ -72,6 +90,8 @@ og notkun án nets virki. Í Chrome á Android: valmynd → *Bæta við heimaskj
 | Skrá | Hlutverk |
 | --- | --- |
 | `js/main.js` | Snerting, grunnhreyfingar, verkfæri og skipting milli hama |
+| `js/wire.js` | Vírgrindar-vinnusvæðið: sniðmát, liðir, þrýsta inn og prófa |
+| `js/rig.js` | Grindin sjálf: aðlögun, húðun klípa á bein, beyging (IK) og göngulag |
 | `js/studio.js` | Myndaverið: sviðsmyndir, leikarar, rammar, laukhúð, spilun og töfrahreyfing |
 | `js/world.js` | Senan, klípur og leirhlutir, snúningsdiskur, afturkall og vistun |
 | `js/ui.js` | Leirdósir, verkfærabakki og hillan |
