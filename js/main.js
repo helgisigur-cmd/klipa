@@ -7,8 +7,9 @@ import { paramDir, mixedColor } from './clay.js';
 import * as sfx from './sound.js';
 import * as studio from './studio.js';
 import * as wire from './wire.js';
+import * as cinema from './cinema.js';
 // Vinnusvæði önnur en leirborðið.
-const SPACES = { studio, wire };
+const SPACES = { studio, wire, bio: cinema };
 const space = () => SPACES[ui.mode];
 import {
   ui, COLORS, renderTubs, renderTools, renderShelf, addToShelf, tubAt, overShelf, popTub, setHint,
@@ -972,6 +973,7 @@ function setMode(m) {
 for (const b of modeBtns) b.addEventListener('click', () => { sfx.unlock(); setMode(b.dataset.mode); });
 studio.initUI({ onUndoChange: updateUndo });
 wire.initUI({ onUndoChange: updateUndo });
+cinema.initUI({ onStudio: () => setMode('studio') });
 window.__studio = studio.debug;
 window.__wire = wire.debug;
 

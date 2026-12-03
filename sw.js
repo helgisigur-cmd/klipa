@@ -1,8 +1,8 @@
 // Geymir appið á tækinu svo það virki án nets.
-const VERSION = 'klipa-3.0.0';
+const VERSION = 'klipa-4.0.0';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/main.js', './js/studio.js', './js/wire.js', './js/rig.js', './js/world.js', './js/ui.js', './js/clay.js', './js/texture.js', './js/sound.js',
+  './js/main.js', './js/studio.js', './js/wire.js', './js/rig.js', './js/faces.js', './js/voice.js', './js/cinema.js', './js/world.js', './js/ui.js', './js/clay.js', './js/texture.js', './js/sound.js',
   './vendor/three.module.min.js',
   './icons/icon-192.png', './icons/icon-512.png',
 ];

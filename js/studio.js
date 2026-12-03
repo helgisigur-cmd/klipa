@@ -3,15 +3,21 @@ import * as THREE from 'three';
 import * as w from './world.js';
 import * as sfx from './sound.js';
 import * as R from './rig.js';
+import * as F from './faces.js';
+import * as voice from './voice.js';
 
 const KEY = 'klipa.myndaver';
+const FILMS_KEY = 'klipa.myndir';
 const BOUNDS = { x: 6, zMin: -3, zMax: 3.5, yMax: 3 };
 const FPS = [6, 8, 12];
 
 // ---------- Ástand ----------
-// actor: {id, blobs (miðað við fót), x, y, z, ry, rz, sq}
-// frame: {a: {[actorId]: [x, y, z, ry, rz, sq]}}
-let S = { set: 'bord', cam: { az: 0, el: 0.17 }, fps: 8, actors: [], frames: [], nextActor: 1 };
+// actor: {id, blobs (miðað við fót), rig, x, y, z, ry, rz, sq, pose, expr}
+// frame: {a: {[actorId]: [x, y, z, ry, rz, sq, pose, expr]}, s: hljóðbrella}
+// Mynd: {id, set, cam, fps, actors, frames, nextActor, music, voice}
+const newFilm = (set = 'bord') => ({ id: 'f' + Date.now().toString(36), set, cam: { az: 0, el: 0.17 }, fps: 8, actors: [], frames: [], nextActor: 1, music: null, voice: null });
+let S = newFilm();
+let films = []; // aðrar myndir, geymdar
 let cursor = null; // null = bein útsending (næsta mynd bætist aftast), annars rammi í breytingu
 let selected = null;
 let active = false;
@@ -43,8 +49,12 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const now = () => performance.now();
 
+const clean = (k, v) => (k.startsWith('_') || k === 'hidden' ? undefined : v);
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* fullt */ }
+  try { localStorage.setItem(KEY, JSON.stringify(S, clean)); } catch { /* fullt */ }
+}
+function saveFilms() {
+  try { localStorage.setItem(FILMS_KEY, JSON.stringify(films, clean)); } catch { /* fullt */ }
 }
 function snapshot() { return JSON.stringify({ S, cursor }); }
 function pushUndo() {
@@ -195,25 +205,38 @@ function buildActor(a) {
   const { min, max } = R.figureBox(a.blobs);
   a._r = Math.max(0.4, Math.hypot(max[0] - min[0], max[2] - min[2]) / 2);
   a._fwd = rig ? R.forwardAngle(rig) : 0;
-  actorObjs.set(a.id, { pivot, ghost, meshes: main.meshes, gmeshes: gh.meshes, bones: main.bones, gbones: gh.bones });
+  // Svipbrigði: munnar og augu sem fylgja höfðinu.
+  let face = null;
+  try {
+    const fc = F.findFace(a.blobs, rig, main.meshes);
+    face = F.buildFace(fc);
+    if (rig && fc.bone >= 0) {
+      const holder = new THREE.Group();
+      holder.position.set(...rig.joints[fc.bone].p.map((v) => -v));
+      holder.add(face.root);
+      main.bones[fc.bone].add(holder);
+    } else main.group.add(face.root);
+  } catch { face = null; }
+  actorObjs.set(a.id, { pivot, ghost, meshes: main.meshes, gmeshes: gh.meshes, bones: main.bones, gbones: gh.bones, face });
 }
 
-function applyTo(obj, p, bones) {
+function applyTo(obj, p, bones, face) {
   if (bones) R.applyPose(bones, p[6]);
+  if (face) F.showFace(face, p[7] ? p[7][0] : -1, p[7] ? p[7][1] : -1);
   obj.position.set(p[0], p[1], p[2]);
   obj.rotation.set(0, p[3], p[4], 'YXZ');
   const sq = p[5] ?? 1;
   obj.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
 }
-const poseOf = (a) => [a.x, a.y, a.z, a.ry, a.rz || 0, a.sq || 1, a.pose || null];
-function setPose(a, p) { [a.x, a.y, a.z, a.ry, a.rz, a.sq, a.pose] = [p[0], p[1], p[2], p[3], p[4] || 0, p[5] || 1, p[6] || null]; }
+const poseOf = (a) => [a.x, a.y, a.z, a.ry, a.rz || 0, a.sq || 1, a.pose || null, a.expr || null];
+function setPose(a, p) { [a.x, a.y, a.z, a.ry, a.rz, a.sq, a.pose, a.expr] = [p[0], p[1], p[2], p[3], p[4] || 0, p[5] || 1, p[6] || null, p[7] || null]; }
 
 function syncActors() {
   for (const a of S.actors) {
     const o = actorObjs.get(a.id);
     if (!o) continue;
     o.pivot.visible = !a.hidden;
-    applyTo(o.pivot, poseOf(a), o.bones);
+    applyTo(o.pivot, poseOf(a), o.bones, o.face);
   }
   updateRing();
   updateWire();
@@ -312,7 +335,8 @@ function renderFilm() {
   filmEl.textContent = '';
   S.frames.forEach((f, i) => {
     const d = document.createElement('div');
-    d.className = 'frame' + (cursor === i ? ' on' : '');
+    d.className = 'frame' + (cursor === i ? ' on' : '') + (f.s ? ' snd' : '');
+    if (f.s) d.dataset.snd = f.s;
     d.style.backgroundImage = `url(${thumbFor(f)})`;
     d.addEventListener('click', () => selectFrame(i));
     if (cursor === i) {
@@ -387,7 +411,9 @@ function shoot() {
 // Breytingar á leikara í ramma sem verið er að breyta vistast í rammann.
 function storeEdit() {
   if (cursor !== null && S.frames[cursor]) {
+    const s0 = S.frames[cursor].s;
     S.frames[cursor] = currentFrame();
+    if (s0) S.frames[cursor].s = s0;
   }
   save();
   renderFilm();
@@ -395,28 +421,68 @@ function storeEdit() {
 
 // ---------- Spilun ----------
 let playing = null;
-function play() {
+/** Spilar myndina með tónlist, rödd og hljóðbrellum. opts: {record, onEnd} */
+async function play(opts = {}) {
   if (playing) { stop(); return; }
-  if (S.frames.length < 2) return;
-  playing = { t0: now(), last: -1, back: cursor };
+  if (S.frames.length < 2) { sfx.buzz(60); return; }
+  sfx.unlock();
+  if (opts.record) {
+    try { await voice.startRecording(); } catch { sfx.buzz(200); sfx.popIn(); return; }
+    document.body.classList.add('recording');
+  }
+  playing = { t0: now(), last: -1, back: cursor, opts };
   document.body.classList.add('playing');
   ghostsGroup.visible = false;
   updateRing();
-  sfx.ding();
+  updateWire();
+  if (S.music) sfx.music(S.music);
+  if (S.voice && !opts.record) voice.playVoice(S.voice);
+  if (!S.music && !S.voice && !opts.record && !opts.quiet) sfx.ding();
 }
 function stop() {
   if (!playing) return;
-  const back = playing.back;
+  const { back, opts } = playing;
   playing = null;
+  sfx.stopMusic();
+  voice.stopVoice();
   document.body.classList.remove('playing');
   ghostsGroup.visible = true;
+  if (opts.record) finishRecording();
   selectFrame(back);
+  if (opts.onEnd) opts.onEnd();
+}
+async function finishRecording() {
+  document.body.classList.remove('recording');
+  const blob = await voice.stopRecording();
+  if (!blob || !blob.size) return;
+  await voice.putVoice(S.id, blob).catch(() => {});
+  voice.forget(S.id);
+  S.voice = S.id;
+  save();
+  drawSoundBtns();
+  sfx.ding();
+}
+// Niðurtalning áður en upptaka hefst: 3, 2, 1.
+function countdown(done) {
+  const el = $('count');
+  let n = 3;
+  el.hidden = false;
+  const step = () => {
+    if (n === 0) { el.hidden = true; done(); return; }
+    el.textContent = '';
+    for (let i = 0; i < n; i++) el.appendChild(document.createElement('i'));
+    sfx.tick();
+    n--;
+    setTimeout(step, 800);
+  };
+  step();
 }
 w.onFrame((t) => {
   if (!playing || !active) return false;
   const i = Math.floor(((t - playing.t0) / 1000) * S.fps);
   if (i >= S.frames.length) { stop(); return true; }
   if (i !== playing.last) {
+    for (let k = playing.last + 1; k <= i; k++) { const s2 = S.frames[k].s; if (s2 && sfx.SFX[s2]) sfx.SFX[s2](); }
     playing.last = i;
     showFrame(S.frames[i]);
     [...filmEl.children].forEach((c, k) => c.classList.toggle('playhead', k === i));
@@ -710,6 +776,129 @@ export function undo() {
   return true;
 }
 
+// ---------- Svipbrigði ----------
+function setExpr(kind, idx) {
+  const a = S.actors.find((x) => x.id === selected && !x.hidden);
+  if (!a || playing) { sfx.buzz(60); return; }
+  pushUndo();
+  const e = a.expr ? [...a.expr] : [-1, -1];
+  const k = kind === 'm' ? 0 : 1;
+  e[k] = e[k] === idx ? -1 : idx;
+  a.expr = e[0] < 0 && e[1] < 0 ? null : e;
+  syncActors();
+  storeEdit();
+  drawFaceBtns();
+  sfx.plop(0.2);
+}
+function drawFaceBtns() {
+  const a = S.actors.find((x) => x.id === selected);
+  const e = (a && a.expr) || [-1, -1];
+  document.querySelectorAll('#st-faces [data-m]').forEach((b) => b.classList.toggle('on', +b.dataset.m === e[0]));
+  document.querySelectorAll('#st-faces [data-e]').forEach((b) => b.classList.toggle('on', +b.dataset.e === e[1]));
+}
+
+// ---------- Hljóð: rödd, tónlist og hljóðbrellur ----------
+const SFX_ICONS = {
+  plopp: '<circle cx="32" cy="36" r="14" fill="#e53935"/><path d="M14 18l6 6M50 18l-6 6M32 8v8" stroke="#ffb300" stroke-width="4" stroke-linecap="round"/>',
+  fotatak: '<g fill="#6d4c41"><ellipse cx="22" cy="40" rx="7" ry="11"/><ellipse cx="42" cy="24" rx="7" ry="11"/><circle cx="17" cy="25" r="3"/><circle cx="37" cy="9" r="3"/></g>',
+  oldur: '<path d="M4 30q7-8 14 0t14 0t14 0t14 0M4 44q7-8 14 0t14 0t14 0t14 0" fill="none" stroke="#1e88e5" stroke-width="5" stroke-linecap="round"/>',
+  hlatur: '<circle cx="32" cy="32" r="24" fill="#ffca28"/><path d="M18 26q4-5 8 0M38 26q4-5 8 0" fill="none" stroke="#5d4037" stroke-width="3.5" stroke-linecap="round"/><path d="M18 36h28q-2 14-14 14T18 36z" fill="#5d4037"/>',
+  boing: '<path d="M32 58V46M32 46q-14-3 0-7t0-7-0 0q-14-3 0-7t0-7" fill="none" stroke="#7e57c2" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="12" r="8" fill="#ec407a"/>',
+};
+const MUSIC_ICONS = {
+  none: '<path d="M24 46V16l22-5v30" fill="none" stroke="#9e9e9e" stroke-width="4"/><circle cx="19" cy="46" r="7" fill="#9e9e9e"/><circle cx="41" cy="41" r="7" fill="#9e9e9e"/><path d="M10 10l44 44" stroke="#e53935" stroke-width="5" stroke-linecap="round"/>',
+  glatt: '<circle cx="32" cy="32" r="24" fill="#fff59d"/><path d="M26 44V18l16-4v26" fill="none" stroke="#f57f17" stroke-width="4"/><circle cx="22" cy="44" r="5" fill="#f57f17"/><circle cx="38" cy="40" r="5" fill="#f57f17"/>',
+  spenna: '<circle cx="32" cy="32" r="24" fill="#d1c4e9"/><path d="M26 44V18l16-4v26" fill="none" stroke="#4527a0" stroke-width="4"/><circle cx="22" cy="44" r="5" fill="#4527a0"/><circle cx="38" cy="40" r="5" fill="#4527a0"/><path d="M46 8l-4 8h6l-4 8" fill="none" stroke="#4527a0" stroke-width="2.5"/>',
+  rolegt: '<circle cx="32" cy="32" r="24" fill="#b3e5fc"/><path d="M26 44V18l16-4v26" fill="none" stroke="#0277bd" stroke-width="4"/><circle cx="22" cy="44" r="5" fill="#0277bd"/><circle cx="38" cy="40" r="5" fill="#0277bd"/><path d="M44 12q4 2 8 0" stroke="#0277bd" stroke-width="2.5" fill="none"/>',
+};
+function setSfx(name) {
+  const i = cursor !== null ? cursor : S.frames.length - 1;
+  sfx.unlock();
+  if (sfx.SFX[name]) sfx.SFX[name]();
+  if (i < 0 || playing) return;
+  pushUndo();
+  const f = S.frames[i];
+  if (f.s === name) delete f.s; else f.s = name;
+  save();
+  renderFilm();
+}
+function setMusic(name) {
+  sfx.unlock();
+  S.music = name === 'none' ? null : name;
+  save();
+  drawSoundBtns();
+  if (S.music) { sfx.music(S.music); clearTimeout(setMusic.t); setMusic.t = setTimeout(() => { if (!playing) sfx.stopMusic(); }, 2500); } else sfx.stopMusic();
+}
+function drawSoundBtns() {
+  document.querySelectorAll('#st-sounds [data-music]').forEach((b) => b.classList.toggle('on', (S.music || 'none') === b.dataset.music));
+  $('st-novoice').hidden = !S.voice;
+  $('st-mic').classList.toggle('has', !!S.voice);
+}
+function recordVoice() {
+  if (S.frames.length < 2 || playing || !voice.canRecord()) { sfx.buzz(80); return; }
+  $('st-sounds').hidden = true;
+  sfx.unlock();
+  countdown(() => play({ record: true }));
+}
+async function removeVoice() {
+  if (!S.voice) return;
+  pushUndo();
+  await voice.delVoice(S.voice).catch(() => {});
+  voice.forget(S.voice);
+  S.voice = null;
+  save();
+  drawSoundBtns();
+  sfx.popIn();
+}
+
+// ---------- Myndirnar (fyrir bíósalinn) ----------
+function loadInto(film) {
+  if (playing) stop();
+  for (const [, o] of actorObjs) { actorsGroup.remove(o.pivot); ghostsGroup.remove(o.ghost); }
+  actorObjs.clear();
+  S = film;
+  cursor = null;
+  selected = null;
+  undoStack.length = 0;
+  updateUndo();
+  for (const a of S.actors) buildActor(a);
+  if (active) { buildSet(); placeCamera(); }
+  if (S.frames.length) showFrame(S.frames[S.frames.length - 1]); else syncActors();
+  save();
+  if (active) { renderFilm(); drawSoundBtns(); drawSetBtn(); }
+}
+function poster(film) {
+  if (film === S) return S.frames.length ? thumbFor(S.frames[0]) : '';
+  return film.poster || '';
+}
+function archive() {
+  if (S.frames.length || S.actors.length) {
+    S.poster = S.frames.length ? thumbFor(S.frames[0]) : '';
+    films.unshift(S);
+    saveFilms();
+  } else if (S.voice) voice.delVoice(S.voice).catch(() => {});
+}
+/** Allar myndir: núverandi fyrst. */
+export const filmList = () => [S, ...films].filter((f) => f === S || f.frames.length).map((f) => ({ id: f.id, poster: poster(f), frames: f.frames.length, current: f === S }));
+export function openFilm(id) {
+  if (id === S.id) return;
+  const i = films.findIndex((f) => f.id === id);
+  if (i < 0) return;
+  const f = films.splice(i, 1)[0];
+  archive();
+  saveFilms();
+  loadInto(f);
+}
+export function startNewFilm() {
+  archive();
+  loadInto(newFilm(S.set));
+}
+export const playFilm = (onEnd) => { selectFrame(null); play({ onEnd, quiet: true }); };
+export const stopFilm = () => stop();
+export const isPlaying = () => !!playing;
+export const frameCount = () => S.frames.length;
+export const filmSeconds = () => S.frames.length / S.fps;
+
 // ---------- Viðmót ----------
 const SPEED_ICONS = {
   6: '<path d="M14 40c0-10 8-16 18-16s16 6 16 14H14z" fill="#a5d6a7" stroke="#2e7d32" stroke-width="3"/><circle cx="32" cy="34" r="8" fill="none" stroke="#2e7d32" stroke-width="3"/><path d="M48 38c4 0 6-4 6-8M50 30l2-6M54 30l4-4" stroke="#2e7d32" stroke-width="3" fill="none" stroke-linecap="round"/>',
@@ -725,13 +914,46 @@ const SET_ICONS = {
   skip: '<rect x="4" y="4" width="56" height="56" rx="10" fill="#bfe3ff"/><rect x="4" y="44" width="56" height="16" fill="#3f8fd2"/><path d="M12 40h40l-6 8H18z" fill="#8d6e63"/><rect x="31" y="12" width="3" height="28" fill="#6d4c41"/><path d="M34 14l14 12H34z" fill="#fafafa"/><rect x="29" y="8" width="8" height="5" fill="#212121"/>',
 };
 
+let drawSetBtn = () => {};
 export function initUI({ onUndoChange }) {
   updateUndo = onUndoChange;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) S = { ...S, ...JSON.parse(raw) };
+    if (!S.id) S.id = newFilm().id;
+    films = JSON.parse(localStorage.getItem(FILMS_KEY) || '[]');
   } catch { /* nýtt myndaver */ }
   for (const a of S.actors) buildActor(a);
+
+  // Svipbrigði
+  const facesEl = $('st-faces');
+  facesEl.innerHTML = '<div class="row">' + F.MOUTHS.map((m, i) => `<button type="button" data-m="${i}"><svg viewBox="0 0 64 64">${F.MOUTH_ICONS[m]}</svg></button>`).join('') + '</div>'
+    + '<div class="row">' + F.EYES.map((m, i) => `<button type="button" data-e="${i}"><svg viewBox="0 0 64 64">${F.EYE_ICONS[m]}</svg></button>`).join('') + '</div>';
+  facesEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.m !== undefined) setExpr('m', +b.dataset.m); else setExpr('e', +b.dataset.e);
+  });
+  $('st-face').addEventListener('click', () => {
+    if (!S.actors.some((x) => x.id === selected && !x.hidden)) { sfx.buzz(60); sfx.tick(); return; }
+    facesEl.hidden = !facesEl.hidden;
+    $('st-sounds').hidden = true;
+    drawFaceBtns();
+  });
+  // Hljóð
+  const soundsEl = $('st-sounds');
+  soundsEl.querySelector('.music').innerHTML = ['none', ...sfx.TUNE_NAMES].map((n) => `<button type="button" data-music="${n}"><svg viewBox="0 0 64 64">${MUSIC_ICONS[n]}</svg></button>`).join('');
+  soundsEl.querySelector('.fx').innerHTML = Object.keys(sfx.SFX).map((n) => `<button type="button" data-sfx="${n}"><svg viewBox="0 0 64 64">${SFX_ICONS[n]}</svg></button>`).join('');
+  soundsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.music) setMusic(b.dataset.music);
+    else if (b.dataset.sfx) setSfx(b.dataset.sfx);
+  });
+  $('st-mic').addEventListener('click', recordVoice);
+  $('st-novoice').addEventListener('click', removeVoice);
+  $('st-sound').addEventListener('click', () => { soundsEl.hidden = !soundsEl.hidden; facesEl.hidden = true; drawSoundBtns(); });
+  drawSoundBtns();
 
   $('st-shoot').addEventListener('click', () => { sfx.unlock(); shoot(); });
   $('st-play').addEventListener('click', () => { sfx.unlock(); play(); });
@@ -747,7 +969,7 @@ export function initUI({ onUndoChange }) {
   }
   const setsEl = $('sets');
   const setBtn = $('st-set');
-  const drawSetBtn = () => { setBtn.innerHTML = `<svg viewBox="0 0 64 64">${SET_ICONS[S.set]}</svg>`; };
+  drawSetBtn = () => { setBtn.innerHTML = `<svg viewBox="0 0 64 64">${SET_ICONS[S.set]}</svg>`; };
   drawSetBtn();
   setsEl.innerHTML = SET_NAMES.map((n) => `<button type="button" data-set="${n}"><svg viewBox="0 0 64 64">${SET_ICONS[n]}</svg></button>`).join('');
   setBtn.addEventListener('click', () => { setsEl.hidden = !setsEl.hidden; });

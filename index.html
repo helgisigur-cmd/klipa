@@ -34,6 +34,9 @@
     <button type="button" data-mode="studio" aria-label="Myndaverið">
       <svg viewBox="0 0 64 64"><rect x="6" y="18" width="40" height="30" rx="6" fill="#455a64"/><path d="M46 28l12-7v22l-12-7z" fill="#455a64"/><circle cx="18" cy="12" r="7" fill="#e53935"/><circle cx="34" cy="12" r="7" fill="#e53935"/><circle cx="26" cy="33" r="7" fill="#90caf9"/></svg>
     </button>
+    <button type="button" data-mode="bio" aria-label="Bíósalurinn">
+      <svg viewBox="0 0 64 64"><path d="M16 22h32l-5 36H21z" fill="#fff" stroke="#e53935" stroke-width="2"/><path d="M22 22l2 36M32 22v36M42 22l-2 36" stroke="#e53935" stroke-width="4"/><circle cx="22" cy="18" r="7" fill="#fff8e1"/><circle cx="32" cy="14" r="8" fill="#fffde7"/><circle cx="42" cy="18" r="7" fill="#fff8e1"/><circle cx="27" cy="9" r="5" fill="#ffecb3"/><circle cx="38" cy="8" r="5" fill="#fff8e1"/></svg>
+    </button>
   </div>
   <div id="tools" aria-label="Verkfæri"></div>
   <div id="tubs" aria-label="Leirdósir"></div>
@@ -42,6 +45,9 @@
       <button id="st-set" type="button" class="sbtn" aria-label="Sviðsmynd"></button>
       <button id="st-wand" type="button" class="sbtn" aria-label="Töfrahreyfing">
         <svg viewBox="0 0 64 64"><path d="M12 52L40 24" stroke="#5d4037" stroke-width="7" stroke-linecap="round"/><path d="M40 24l4-4" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M48 6l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM24 10l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM54 32l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#ffb300"/></svg>
+      </button>
+      <button id="st-face" type="button" class="sbtn" aria-label="Svipbrigði">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="3"/><circle cx="23" cy="27" r="6" fill="#fff"/><circle cx="23" cy="28" r="3" fill="#1d1b1a"/><path d="M37 28q5-5 10 0" fill="none" stroke="#1d1b1a" stroke-width="3" stroke-linecap="round"/><path d="M20 40q12 12 24 0" fill="#3a1a1a"/></svg>
       </button>
       <button id="st-up" type="button" class="sbtn" aria-label="Upp">
         <svg viewBox="0 0 64 64"><path d="M32 10L14 30h11v22h14V30h11z" fill="#81c784" stroke="#2e7d32" stroke-width="3" stroke-linejoin="round"/></svg>
@@ -58,6 +64,9 @@
         <svg viewBox="0 0 64 64"><path class="pl" d="M20 12l32 20-32 20z" fill="#43a047" stroke="#1b5e20" stroke-width="3" stroke-linejoin="round"/><g class="st"><rect x="16" y="14" width="12" height="36" rx="3" fill="#e53935"/><rect x="36" y="14" width="12" height="36" rx="3" fill="#e53935"/></g></svg>
       </button>
       <button id="st-speed" type="button" class="sbtn" aria-label="Hraði"></button>
+      <button id="st-sound" type="button" class="sbtn" aria-label="Hljóð">
+        <svg viewBox="0 0 64 64"><path d="M24 46V16l24-6v30" fill="none" stroke="#6a1b9a" stroke-width="5"/><circle cx="18" cy="46" r="8" fill="#ab47bc"/><circle cx="42" cy="40" r="8" fill="#ab47bc"/></svg>
+      </button>
     </div>
     <div id="film"></div>
     <div id="st-magic" hidden>
@@ -75,6 +84,35 @@
       </button>
     </div>
     <div id="sets" hidden></div>
+    <div id="st-faces" class="pop" hidden></div>
+    <div id="st-sounds" class="pop" hidden>
+      <div class="row">
+        <button id="st-mic" type="button" aria-label="Taka upp rödd"><svg viewBox="0 0 64 64"><rect x="22" y="6" width="20" height="34" rx="10" fill="#e53935"/><path d="M14 30q0 18 18 18t18-18M32 48v10M22 58h20" fill="none" stroke="#424242" stroke-width="4" stroke-linecap="round"/></svg></button>
+        <button id="st-novoice" type="button" aria-label="Eyða rödd" hidden><svg viewBox="0 0 64 64"><rect x="24" y="8" width="16" height="26" rx="8" fill="#bdbdbd"/><path d="M8 8l48 48" stroke="#e53935" stroke-width="6" stroke-linecap="round"/></svg></button>
+        <span class="music"></span>
+      </div>
+      <div class="row fx"></div>
+    </div>
+  </div>
+  <div id="count" hidden></div>
+  <div id="bio">
+    <div id="bio-grid"></div>
+    <div id="curtains"><i class="l"></i><i class="r"></i><i class="t"></i></div>
+    <div id="bio-ctrl">
+      <button id="bio-back" type="button" class="sbtn" aria-label="Til baka"><svg viewBox="0 0 64 64"><rect x="8" y="10" width="20" height="20" rx="4" fill="#ffca28"/><rect x="36" y="10" width="20" height="20" rx="4" fill="#ef5350"/><rect x="8" y="36" width="20" height="20" rx="4" fill="#42a5f5"/><rect x="36" y="36" width="20" height="20" rx="4" fill="#66bb6a"/></svg></button>
+      <button id="bio-again" type="button" class="sbtn" aria-label="Aftur"><svg viewBox="0 0 64 64"><path d="M48 32a16 16 0 1 1-6-12.5" fill="none" stroke="#43a047" stroke-width="6" stroke-linecap="round"/><path d="M44 8v14H30" fill="none" stroke="#43a047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="bio-save" type="button" class="sbtn" aria-label="Vista myndband (foreldrar)"><svg viewBox="0 0 64 64"><rect x="8" y="16" width="34" height="30" rx="5" fill="#455a64"/><path d="M42 26l12-7v26l-12-7z" fill="#455a64"/><path d="M25 22v16M18 31l7 7 7-7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="10" y="50" width="44" height="6" rx="3" fill="#90a4ae"/></svg></button>
+    </div>
+    <div id="rec-dot"></div>
+  </div>
+  <div id="gate" hidden>
+    <div id="gate-pad">
+      <div id="gate-ring"><svg viewBox="0 0 64 64"><g fill="#ffd9b8" stroke="#8a5a3c" stroke-width="2"><rect x="16" y="10" width="9" height="30" rx="4.5"/><rect x="27" y="6" width="9" height="34" rx="4.5"/><rect x="38" y="10" width="9" height="30" rx="4.5"/><path d="M14 34h36v8q0 16-18 16T14 42z"/></g></svg></div>
+      <div id="gate-q"></div>
+      <div id="gate-a"></div>
+    </div>
+    <button id="gate-x" type="button" aria-label="Loka"><svg viewBox="0 0 64 64"><path d="M18 18l28 28M46 18L18 46" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg></button>
+  </div>
   </div>
   <div id="wire">
     <div id="wr-tpl">

@@ -3,10 +3,10 @@
 Leirapp fyrir krakka á spjaldtölvum og símum. Krakkar leira með fingrunum og búa
 síðar til stuttar leirmyndir ramma fyrir ramma.
 
-## Staðan: Áfangi 3, Vírgrindin
+## Staðan: Áfangi 4, Hljóð og svipbrigði
 
-Efst til hægri er skipt á milli **leirborðsins** (höndin), **vírgrindarinnar** (vírkarlinn) og
-**myndaversins** (myndavélin).
+Efst til hægri er skipt á milli **leirborðsins** (höndin), **vírgrindarinnar** (vírkarlinn),
+**myndaversins** (myndavélin) og **bíósalarins** (poppkornið).
 
 ### Leirborðið (Áfangi 1)
 
@@ -73,6 +73,25 @@ hendur sveiflast, vængir blaka og ormar hlykkjast.
 
 **Lokið þegar:** átta ára barn lætur leirkarl veifa og labba án þess að eyru eða augu detti af.
 
+### Hljóð og svipbrigði (Áfangi 4)
+
+- **Svipbrigði** (andlitshnappurinn vinstra megin): sex leirmunnar (glaður, hissa, reiður, sofandi,
+  opinn, lokaður) og fern augu (opin, lokuð, kát, reið) sem festast á andlit valins leikara og fylgja
+  höfðinu. Skipt er á milli ramma; opinn og lokaður munnur til skiptis lætur leikarann tala.
+- **Hljóð** (nótuhnappurinn hægra megin):
+  - *Rödd:* hljóðneminn telur niður 3-2-1 og tekur upp á meðan myndin spilar. Röddin er geymd á
+    tækinu (IndexedDB) og fer hvergi annað.
+  - *Tónlist:* þrjú stutt stef (glatt, spennandi, rólegt) eða ekkert.
+  - *Hljóðbrellur:* plopp, fótatak, öldur, hlátur og boing. Brellan fer á rammann sem er valinn
+    (eða síðasta rammann) og merki birtist á filmuræmunni.
+- **Bíósalurinn:** allar myndirnar á plakötum. Pikkaðu á plakat og leirtjöldin dragast frá. Nýtt
+  plakat byrjar nýja mynd; gamla myndin geymist í bíósalnum.
+- **Vista myndband** (eftir sýningu): foreldrahlið. Fullorðinn heldur þremur fingrum á skjánum í
+  3 sekúndur og leysir margföldunardæmi. Þá er myndin tekin upp með hljóði og vistuð sem MP4
+  (eða WebM ef tækið styður ekki MP4).
+
+**Lokið þegar:** barn býr til 10 sekúndna leirmynd með eigin rödd og foreldri getur vistað hana.
+
 ## Keyra
 
 Appið er hreint vefapp (PWA) án byggingarskrefs. three.js er í `vendor/`.
@@ -92,6 +111,9 @@ og notkun án nets virki. Í Chrome á Android: valmynd → *Bæta við heimaskj
 | `js/main.js` | Snerting, grunnhreyfingar, verkfæri og skipting milli hama |
 | `js/wire.js` | Vírgrindar-vinnusvæðið: sniðmát, liðir, þrýsta inn og prófa |
 | `js/rig.js` | Grindin sjálf: aðlögun, húðun klípa á bein, beyging (IK) og göngulag |
+| `js/faces.js` | Leirmunnar og leiraugu |
+| `js/voice.js` | Raddupptaka og geymsla á tækinu |
+| `js/cinema.js` | Bíósalurinn, foreldrahlið og myndband |
 | `js/studio.js` | Myndaverið: sviðsmyndir, leikarar, rammar, laukhúð, spilun og töfrahreyfing |
 | `js/world.js` | Senan, klípur og leirhlutir, snúningsdiskur, afturkall og vistun |
 | `js/ui.js` | Leirdósir, verkfærabakki og hillan |
