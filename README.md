@@ -8,7 +8,7 @@ síðar til stuttar leirmyndir ramma fyrir ramma.
 Þetta er fyrsta prófunarútgáfan. Hún á bara að svara einni spurningu: *líður
 leirinn eins og leir?*
 
-- **Ein leirdós** neðst á skjánum.
+- **Tvær leirdósir** neðst á skjánum, rauð og hvít (t.d. fyrir augu).
 - **Klípa:** haltu fingri á dósinni. Því lengur sem haldið er, því stærri verður klípan.
   Dragðu hana út á borðið, eða slepptu henni í dósinni og þá skoppar hún út.
 - **Rúlla:** strjúktu fram og til baka yfir klípu. Hún snýst undir fingrinum og verður

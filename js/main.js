@@ -5,8 +5,13 @@ import { makeClayNormalMap, makeTableTexture } from './texture.js';
 import { buildBlobGeometry } from './clay.js';
 import * as sfx from './sound.js';
 
-// Áfangi 0 hefur eina dós. Fleiri litir koma í Áfanga 1.
-const TUB_COLOR = '#e8473b';
+// Áfangi 0: rauð og hvít dós. Fleiri litir koma í Áfanga 1.
+// band = liturinn á rendinni utan á dósinni.
+const TUBS = [
+  { color: '#e8473b', band: '#e8473b' },
+  { color: '#f4efe4', band: '#cfc6b6' },
+];
+const TUB_GAP = 2.6;
 const TUB_R = 1.05;
 const TUB_TOP = 0.62;
 const LIFT = 0.7;
@@ -58,9 +63,9 @@ function clayMaterial(color) {
   return m;
 }
 
-// Leirdósin.
-const tub = new THREE.Group();
-{
+// Leirdósirnar.
+function makeTub(def) {
+  const tub = new THREE.Group();
   const plastic = new THREE.MeshStandardMaterial({ color: '#fbf7ef', roughness: 0.35, side: THREE.DoubleSide });
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(TUB_R, TUB_R * 0.92, TUB_TOP + 0.08, 56, 1, true), plastic);
   wall.position.y = (TUB_TOP + 0.08) / 2;
@@ -68,18 +73,21 @@ const tub = new THREE.Group();
   rim.position.y = TUB_TOP + 0.08;
   const band = new THREE.Mesh(
     new THREE.CylinderGeometry(TUB_R * 0.975, TUB_R * 0.955, 0.22, 56, 1, true),
-    new THREE.MeshStandardMaterial({ color: TUB_COLOR, roughness: 0.5 })
+    new THREE.MeshStandardMaterial({ color: def.band, roughness: 0.5 })
   );
   band.position.y = 0.3;
   band.scale.setScalar(1.012);
   const capAngle = 0.35;
   const capScale = (TUB_R * 0.97) / Math.sin(capAngle);
-  const clayTop = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 12, 0, Math.PI * 2, 0, capAngle), clayMaterial(TUB_COLOR));
+  const clayTop = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 12, 0, Math.PI * 2, 0, capAngle), clayMaterial(def.color));
   clayTop.scale.setScalar(capScale);
   clayTop.position.y = TUB_TOP - capScale * Math.cos(capAngle) - 0.02;
   for (const m of [wall, rim, band, clayTop]) { m.castShadow = true; m.receiveShadow = true; tub.add(m); }
+  tub.userData = { color: def.color, taking: false };
+  scene.add(tub);
+  return tub;
 }
-scene.add(tub);
+const tubs = TUBS.map(makeTub);
 
 // ---------- Gögn ----------
 // Klípa: {id, color, r, lump, seed, axis, pos, quat, links:[id], group}
@@ -242,7 +250,9 @@ function layout() {
   r.setFromCamera(new THREE.Vector2(0, -0.6), camera);
   const p = new THREE.Vector3();
   r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TUB_TOP), p);
-  tub.position.set(p.x, 0, p.z - TUB_R * 0.3);
+  tubs.forEach((tub, i) => {
+    tub.position.set(p.x + (i - (tubs.length - 1) / 2) * TUB_GAP, 0, p.z - TUB_R * 0.3);
+  });
   updateHint();
   requestRender();
 }
@@ -296,14 +306,24 @@ function pickBlob(x, y, excludeGroup = null) {
   return { blob: best, point: c.addScaledVector(n, best.r) };
 }
 
-function tubScreen() {
+function tubScreen(tub) {
   const c = new THREE.Vector3(tub.position.x, TUB_TOP, tub.position.z);
   return { ...toScreen(c), r: screenRadius(c, TUB_R) };
 }
-function nearTub(x, y, scale = 1) {
-  const t = tubScreen();
-  return Math.hypot(x - t.x, y - t.y) < t.r * scale + 12;
+// Skilar dósinni undir fingrinum, eða null.
+function tubAt(x, y, scale = 1) {
+  let best = null, bestD = Infinity;
+  for (const tub of tubs) {
+    const t = tubScreen(tub);
+    const d = Math.hypot(x - t.x, y - t.y);
+    if (d < t.r * scale + 12 && d < bestD) { best = tub; bestD = d; }
+  }
+  return best;
 }
+const nearTub = (tub, x, y, scale = 1) => {
+  const t = tubScreen(tub);
+  return Math.hypot(x - t.x, y - t.y) < t.r * scale + 12;
+};
 
 // ---------- Vísbending ----------
 const hint = document.getElementById('hint');
@@ -311,7 +331,7 @@ function updateHint() {
   const show = blobs.size === 0 && active.size === 0;
   hint.hidden = !show;
   if (show) {
-    const t = tubScreen();
+    const t = tubScreen(tubs[0]);
     hint.style.left = `${t.x}px`;
     hint.style.top = `${t.y}px`;
   }
@@ -319,11 +339,10 @@ function updateHint() {
 
 // ---------- Snerting ----------
 const active = new Map(); // pointerId -> ástand
-let taking = false;
 
-function newBlob(r) {
+function newBlob(r, tub) {
   const b = {
-    id: nextId++, color: TUB_COLOR, r, lump: START_LUMP,
+    id: nextId++, color: tub.userData.color, r, lump: START_LUMP,
     seed: Math.floor(Math.random() * 1e9), axis: [0, 1, 0],
     pos: [tub.position.x, TUB_TOP + r * 0.7, tub.position.z],
     quat: [0, 0, 0, 1], links: [], group: 0,
@@ -341,19 +360,19 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = pickBlob(x, y);
   if (hit && ![...active.values()].some((s) => s.group === hit.blob.group)) {
     startDrag(e.pointerId, hit.blob, hit.point, before, x, y);
-  } else if (!taking && nearTub(x, y)) {
-    startTake(e.pointerId, before, x, y);
   } else {
-    return;
+    const tub = tubAt(x, y);
+    if (!tub || tub.userData.taking) return;
+    startTake(e.pointerId, tub, before, x, y);
   }
   updateHint();
 });
 
-function startTake(pid, before, x, y) {
-  taking = true;
-  const b = newBlob(MIN_R);
+function startTake(pid, tub, before, x, y) {
+  tub.userData.taking = true;
+  const b = newBlob(MIN_R, tub);
   rebuild(b);
-  active.set(pid, { mode: 'take', id: b.id, group: b.group, before, t0: performance.now(), rBuilt: b.r, lastTick: 0, x, y });
+  active.set(pid, { mode: 'take', tub, id: b.id, group: b.group, before, t0: performance.now(), rBuilt: b.r, lastTick: 0, x, y });
   sfx.stretch(0);
   sfx.buzz(10);
 }
@@ -382,7 +401,7 @@ function finishGrowth(s) {
   const m = meshes.get(s.id);
   m.scale.set(1, 1, 1);
   rebuild(b);
-  taking = false;
+  s.tub.userData.taking = false;
 }
 
 window.addEventListener('pointermove', (e) => {
@@ -390,7 +409,7 @@ window.addEventListener('pointermove', (e) => {
   if (!s) return;
   const x = e.clientX, y = e.clientY;
   if (s.mode === 'take') {
-    if (!nearTub(x, y, 1.25)) {
+    if (!nearTub(s.tub, x, y, 1.25)) {
       finishGrowth(s);
       const b = blobs.get(s.id);
       b.pos[1] = TUB_TOP + LIFT + b.r;
@@ -488,8 +507,8 @@ function endPointer(e) {
     launchFromTub(s);
   } else if (s.snapTo && blobs.has(s.snapTo)) {
     stick(s);
-  } else if (nearTub(x, y)) {
-    backToTub(s);
+  } else if (tubAt(x, y)) {
+    backToTub(s, tubAt(x, y));
   } else {
     const g = s.group;
     settle(g, (low) => {
@@ -509,7 +528,7 @@ function launchFromTub(s) {
   const b = blobs.get(s.id);
   let best = null, bestD = -1;
   for (let i = 0; i < 16; i++) {
-    const cand = [tub.position.x + (Math.random() * 2 - 1) * 2.6, tub.position.z - 2.2 - Math.random() * 1.6];
+    const cand = [s.tub.position.x + (Math.random() * 2 - 1) * 2.6, s.tub.position.z - 2.2 - Math.random() * 1.6];
     let dmin = Infinity;
     for (const o of blobs.values()) if (o !== b) dmin = Math.min(dmin, Math.hypot(o.pos[0] - cand[0], o.pos[2] - cand[1]) - o.r);
     if (dmin > bestD) { bestD = dmin; best = cand; }
@@ -547,7 +566,7 @@ function stick(s) {
   settle(b.group, () => commit(s.before));
 }
 
-function backToTub(s) {
+function backToTub(s, tub) {
   const ms = members(s.group);
   const target = new THREE.Vector3(tub.position.x, TUB_TOP, tub.position.z);
   const start = ms.map((b) => [...b.pos]);
@@ -586,7 +605,7 @@ function frame(now) {
   for (const s of active.values()) {
     if (s.mode !== 'take') continue;
     const b = blobs.get(s.id);
-    const k = Math.min(1, (now - s.t0) / 1000 / GROW_TIME);
+    const k = Math.min(1, Math.max(0, (now - s.t0) / 1000 / GROW_TIME));
     b.r = MIN_R + (MAX_R - MIN_R) * Math.pow(k, 0.85);
     b.pos[1] = TUB_TOP + b.r * 0.7;
     const m = meshes.get(s.id);
@@ -634,4 +653,4 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 
 // Fyrir prófanir.
-window.__klipa = { blobs: () => [...blobs.values()], snapshot, tubScreen, screenOf: (id) => toScreen(V(blobs.get(id).pos)) };
+window.__klipa = { blobs: () => [...blobs.values()], snapshot, tubScreen: (i = 0) => tubScreen(tubs[i]), screenOf: (id) => toScreen(V(blobs.get(id).pos)) };
