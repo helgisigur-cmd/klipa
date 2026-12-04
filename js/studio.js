@@ -178,8 +178,9 @@ function buildSet() {
 function placeCamera() {
   const { az, el } = S.cam;
   const k = w.camera.aspect >= 1.3 ? 1 : 1.3 / w.camera.aspect;
-  const d = 8 * k;
-  const t = new THREE.Vector3(0, 0.9, 0.3);
+  // Fjarlægð: 10 sjálfgefið (sést vel í stóra leikara); tveir fingur þysja (S.cam.z).
+  const d = (10 * k) / (S.cam.z || 1);
+  const t = new THREE.Vector3(0, 1.1, 0.3);
   w.camera.position.set(t.x + Math.sin(az) * Math.cos(el) * d, t.y + Math.sin(el) * d, t.z + Math.cos(az) * Math.cos(el) * d);
   w.camera.lookAt(t);
   w.camera.updateMatrixWorld();
@@ -634,7 +635,24 @@ export function pointerDown(e) {
     w.requestRender();
     return;
   }
+  // Tveir fingur á auðu sviði: þysja myndavélina.
+  const other = [...touches.values()].find((o) => o.mode === 'cam');
+  if (other) {
+    other.mode = 'zoomPartner';
+    touches.set(e.pointerId, { mode: 'zoom', partner: other, x, y, d0: Math.max(20, Math.hypot(x - other.x, y - other.y)), z0: S.cam.z || 1 });
+    return;
+  }
   touches.set(e.pointerId, { mode: 'cam', x, y });
+}
+
+export function zoomBy(f) {
+  S.cam.z = clamp((S.cam.z || 1) * f, 0.6, 1.8);
+  placeCamera();
+}
+function pinchZoom(t) {
+  const p = t.partner;
+  S.cam.z = clamp(t.z0 * Math.max(20, Math.hypot(t.x - p.x, t.y - p.y)) / t.d0, 0.6, 1.8);
+  placeCamera();
 }
 
 export function pointerMove(e) {
@@ -676,6 +694,11 @@ export function pointerMove(e) {
       p.ang = ang;
       syncActors();
     }
+  } else if (t.mode === 'zoom') {
+    pinchZoom(t);
+  } else if (t.mode === 'zoomPartner') {
+    const z = [...touches.values()].find((o) => o.partner === t && o.mode === 'zoom');
+    if (z) pinchZoom(z);
   } else if (t.mode === 'cam') {
     S.cam.az = clamp(S.cam.az - dx * 0.0028, -0.7, 0.7);
     S.cam.el = clamp(S.cam.el + dy * 0.003, 0.04, 0.75);
@@ -694,6 +717,11 @@ export function pointerUp(e, overShelf) {
     sfx.thud();
     storeEdit();
   } else if (t.mode === 'cam') save();
+  else if (t.mode === 'zoom' || t.mode === 'zoomPartner') {
+    // Fingurinn sem eftir er gerir ekkert meira.
+    for (const o of touches.values()) if (o.partner === t || t.partner === o) o.mode = 'none';
+    save();
+  }
 }
 
 // ---------- Leikarar af hillunni ----------

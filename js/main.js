@@ -863,6 +863,7 @@ function zoomMove(z) {
 }
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
+  if (ui.mode === 'studio') { studio.zoomBy(Math.exp(-e.deltaY * 0.0015)); return; }
   if (space() || active.size) return;
   w.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
 }, { passive: false });
