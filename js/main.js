@@ -683,16 +683,19 @@ function hold(b, before) {
   });
 }
 
-/** Leggur leirhlutinn aftur á borðið, uppréttan en snúinn eins og barnið sneri honum. */
+/**
+ * Leggur leirhlutinn á borðið eins og hann snýr á standinum (það sem barnið sér). Ef hann er
+ * nærri því uppréttur, á hvolfi eða á hliðinni er hann réttur af svo hann standi eða liggi beint.
+ */
 function release(done) {
   const g = w.heldGroup();
   if (g === null || w.busyGroups.has(g)) return;
   const before = w.snapshot();
-  const R = Q(W.held.q);
-  let v = new THREE.Vector3(0, 0, 1).applyQuaternion(R), yaw;
-  if (Math.abs(v.y) < 0.9) yaw = Math.atan2(v.x, v.z);
-  else { v = new THREE.Vector3(1, 0, 0).applyQuaternion(R); yaw = Math.atan2(-v.z, v.x); }
-  const delta = new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(R.clone().invert());
+  const u = UP.clone().applyQuaternion(Q(W.held.q));
+  let to = null;
+  if (Math.abs(u.y) > 0.86) to = new THREE.Vector3(0, Math.sign(u.y), 0);
+  else if (Math.abs(u.y) < 0.5) to = new THREE.Vector3(u.x, 0, u.z).normalize();
+  const delta = to ? new THREE.Quaternion().setFromUnitVectors(u, to) : new THREE.Quaternion();
   const P = V(W.held.p);
   const ms = w.members(g);
   const start = ms.map((o) => ({ pos: V(o.pos), quat: Q(o.quat) }));
