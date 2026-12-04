@@ -28,6 +28,8 @@ Leir sem er dreginn aftur ofan í dós hverfur. Blandaðir litir fá sína eigin
 | Snúa snúningsdiskinum | Allt sem stendur á honum snýst |
 | Tveir fingur á auðu borði | Þysja inn að leirnum og færa sjónarhornið (músarhjól í tölvu). Stækkunarglerið efst fer aftur í heildarmynd |
 | Standurinn (verkfæri): pikka á leirhlut | Lyftir honum upp á pinna. Draga á auðu borði eða á leirnum snýr honum í allar áttir, t.d. á hvolf til að setja fætur undir. Klípur sem dregnar eru á hann festast þar sem þær lenda; klípu sem þegar er föst má draga á nýjan stað. Hnappurinn efst (eða standurinn aftur) leggur hann uppréttan á borðið |
+| Halda í enda á langri klípu og festa | Hún festist á endanum og vísar út (hönd, fótur). Haldið um miðjuna leggst hún upp að (augabrún) |
+| Á standinum: draga hluta af leirhlutnum | Hlutinn sveiflast um festinguna og fylgir fingrinum; dreginn langt losnar hann og festist þar sem honum er sleppt |
 | Draga klípu á snertiskjá | Klípan lyftist aðeins upp fyrir fingurinn svo sést hvar hún festist |
 | Draga leirhlut upp á hilluna | Geymir hann; dragðu hann aftur niður til að fá afrit |
 

@@ -276,13 +276,14 @@ window.addEventListener('pointermove', (e) => {
     case 'take': takeMove(s, x, y); break;
     case 'press':
       if (Math.hypot(x - s.x0, y - s.y0) > 10 && W.blobs.has(s.id)) {
-        // Á standinum: kjarninn snýst, aðrar klípur losna og má færa á nýjan stað.
+        // Á standinum: kjarninn snýst; aðrir hlutar sveiflast um festinguna (eða losna ef dregnir langt).
         if (W.blobs.get(s.id).group === w.heldGroup()) {
-          if (s.id === W.held.id) { s.mode = 'turn'; turnHeld(x - s.x0, y - s.y0); s.changed = true; } else { pluck(s, x, y); dragMove(s, x, y, 0, 0); }
+          if (s.id === W.held.id) { s.mode = 'turn'; turnHeld(x - s.x0, y - s.y0); s.changed = true; } else if (startSwing(s)) swingMove(s, x, y); else { pluck(s, x, y); dragMove(s, x, y, 0, 0); }
         } else { beginDrag(s, x, y); dragMove(s, x, y, 0, 0); }
       }
       break;
     case 'turn': turnHeld(sx, sy); break;
+    case 'swing': swingMove(s, x, y); break;
     case 'empty': if (w.heldGroup() !== null) { turnHeld(sx, sy); s.changed = true; } break;
     case 'drag': dragMove(s, x, y, sx, sy); break;
     case 'pinch': pinchMove(s); break;
@@ -320,6 +321,7 @@ function endPointer(e) {
     case 'knife': endKnife(s); break;
     case 'spin': if (Math.abs(s.turned) > 0.01) w.commit(s.before); break;
     case 'standTap': if (tap) toggleHold(s); break;
+    case 'swing': endSwing(s); break;
     case 'turn': case 'empty': if (s.changed) w.save(); break;
     case 'zoom': case 'zoomPartner': { const o = active.get(s.partner); if (o) o.mode = 'none'; break; }
     default: break;
@@ -360,9 +362,23 @@ function beginDrag(s, x, y) {
   const b = W.blobs.get(s.id);
   w.moveGroup(b.group, 0, LIFT, 0);
   const q = w.rayPlane(x, y, b.pos[1]) || V(b.pos);
-  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: false });
+  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: false, endGrab: grabEnd(b, s.hit && s.hit.point) });
   sfx.pick();
   sfx.buzz(8);
+}
+
+const isLong = (b) => b.s[0] > 1.3 && b.s[0] > b.s[2] * 1.2 && b.s[0] > b.s[1] * 1.2;
+/** Hvorn endann á langri klípu var gripið í (-1 eða 1), eða 0 ef um miðjuna. */
+function grabEnd(b, pt) {
+  if (!pt || !isLong(b)) return 0;
+  const u = pt.clone().sub(V(b.pos)).applyQuaternion(Q(b.quat).invert()).x / (b.r * b.s[0]);
+  return Math.abs(u) > 0.35 ? Math.sign(u) : 0;
+}
+/** Snýr langri klípu svo endinn sem haldið er í vísi í stefnu d (hinn endinn festist). */
+function pointAlong(b, d, sign) {
+  const x = new THREE.Vector3(1, 0, 0).applyQuaternion(Q(b.quat));
+  const q = new THREE.Quaternion().setFromUnitVectors(x.multiplyScalar(sign), d.clone().normalize());
+  setQuat(b, Q(b.quat).premultiply(q).normalize());
 }
 
 // Snýr flatri eða langri klípu svo hún leggist upp að yfirborðinu (t.d. augabrún).
@@ -412,9 +428,13 @@ function dragMove(s, x, y, sx, sy) {
     const h = w.hitBlob(ob, x, y);
     const p = h ? h.point : other.point;
     const n = h ? h.normal.normalize() : other.point.clone().sub(V(ob.pos)).normalize();
-    if (s.single) alignTo(a, n);
+    // Langur hlutur sem haldið er í annan endann festist á endanum og vísar út (hönd, fótur);
+    // ef haldið er um miðjuna leggst hann upp að (augabrún).
+    const endOn = s.single && s.endGrab && isLong(a);
+    if (endOn) pointAlong(a, n, s.endGrab);
+    else if (s.single) alignTo(a, n);
     const ext = w.extentWorld(a, n.clone().negate());
-    const target = p.clone().addScaledVector(n, ext * 0.55);
+    const target = p.clone().addScaledVector(n, ext * (endOn ? 0.75 : 0.55));
     w.moveGroup(s.group, target.x - a.pos[0], target.y - a.pos[1], target.z - a.pos[2]);
     if (s.snapTo !== ob.id) { sfx.pick(); sfx.buzz(6); }
     s.snapTo = ob.id;
@@ -731,9 +751,95 @@ function pluck(s, x, y) {
   rebuildGroup(b.group);
   rebuildGroup(w.heldGroup());
   const q = w.rayPlane(x, y, b.pos[1]) || V(b.pos);
-  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: true });
+  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: true, endGrab: grabEnd(b, s.hit && s.hit.point) });
   sfx.unstick();
   sfx.buzz(15);
+}
+
+// Sveifla: hluti á leirhlutnum á standinum snýst um festinguna sína og fylgir fingrinum,
+// t.d. hönd sem á að vísa út. Dreginn langt frá losnar hann og má festa annars staðar.
+function startSwing(s) {
+  const b = W.blobs.get(s.id);
+  const keep = new Set([W.held.id]);
+  const stack = [W.held.id];
+  while (stack.length) {
+    const o = W.blobs.get(stack.pop());
+    for (const id of o.links) if (id !== b.id && !keep.has(id)) { keep.add(id); stack.push(id); }
+  }
+  const parent = W.blobs.get(b.links.find((i) => keep.has(i)));
+  if (!parent) return false;
+  const sub = w.members(b.group).filter((o) => !keep.has(o.id));
+  const out = V(b.pos).sub(V(parent.pos)).normalize();
+  const J = V(parent.pos).addScaledVector(out, w.extentWorld(parent, out) * 0.9);
+  const js = w.toScreen(J);
+  const long = isLong(b);
+  let sx = 1;
+  if (long) {
+    const x = new THREE.Vector3(1, 0, 0).applyQuaternion(Q(b.quat));
+    // Endinn sem gripið var í vísar út; annars sá sem fjær er festingunni.
+    sx = grabEnd(b, s.hit && s.hit.point) || (x.dot(out) >= 0 ? 1 : -1);
+  }
+  s.mode = 'swing';
+  s.sw = {
+    b, parent, J, out, long, sx, L: Math.max(0.05, V(b.pos).distanceTo(J)),
+    start: sub.map((o) => ({ o, pos: V(o.pos), quat: Q(o.quat) })),
+    bPos: V(b.pos), bQuat: Q(b.quat), dir0: V(b.pos).sub(J).normalize(),
+    g0: Math.hypot(s.x0 - js.x, s.y0 - js.y),
+  };
+  s.changed = true;
+  sfx.pick();
+  sfx.buzz(8);
+  return true;
+}
+
+function swingMove(s, x, y) {
+  const S = s.sw;
+  const js = w.toScreen(S.J);
+  if (Math.hypot(x - js.x, y - js.y) > S.g0 + Math.max(110, S.g0)) {
+    // Dregið langt: losnar og festist þar sem honum er sleppt.
+    for (const st of S.start) { st.o.pos = st.pos.toArray(); st.o.quat = st.quat.toArray(); w.syncMesh(st.o); }
+    pluck(s, x, y);
+    dragMove(s, x, y, 0, 0);
+    return;
+  }
+  const view = w.camera.getWorldDirection(new THREE.Vector3());
+  const F = w.setRay(x, y).intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(view, S.J), new THREE.Vector3());
+  if (!F) return;
+  const d = F.sub(S.J);
+  if (d.lengthSq() < 1e-6) return;
+  d.normalize();
+  // Ekki inn í leirinn.
+  const k = d.dot(S.out);
+  if (k < -0.15) d.addScaledVector(S.out, -0.15 - k).normalize();
+  let nq, np;
+  if (S.long) {
+    const x0 = new THREE.Vector3(1, 0, 0).applyQuaternion(S.bQuat).multiplyScalar(S.sx);
+    nq = S.bQuat.clone().premultiply(new THREE.Quaternion().setFromUnitVectors(x0, d));
+    np = S.J.clone().addScaledVector(d, S.b.r * S.b.s[0] * 0.75);
+  } else {
+    nq = S.bQuat.clone().premultiply(new THREE.Quaternion().setFromUnitVectors(S.dir0, d));
+    np = S.J.clone().addScaledVector(d, S.L);
+  }
+  // Sama hreyfing á allt sem hangir á hlutanum (t.d. lófi á hendi).
+  const M = new THREE.Matrix4().compose(np, nq, new THREE.Vector3(1, 1, 1))
+    .multiply(new THREE.Matrix4().compose(S.bPos, S.bQuat, new THREE.Vector3(1, 1, 1)).invert());
+  const mq = nq.clone().multiply(S.bQuat.clone().invert());
+  for (const st of S.start) {
+    const p = st.pos.clone().applyMatrix4(M);
+    st.o.pos = [p.x, p.y, p.z];
+    const q = st.quat.clone().premultiply(mq).normalize();
+    st.o.quat = [q.x, q.y, q.z, q.w];
+    w.syncMesh(st.o);
+  }
+  w.markDirty(S.b);
+  w.markDirty(S.parent);
+}
+
+function endSwing(s) {
+  rebuildGroup(w.heldGroup());
+  sfx.plop(0.3);
+  sfx.buzz(15);
+  w.commit(s.before);
 }
 
 putBtn.addEventListener('click', () => { sfx.unlock(); release(); });
@@ -1173,4 +1279,5 @@ window.__klipa = {
   blobs: () => [...W.blobs.values()],
   screenOf: (id) => w.toScreen(V(W.blobs.get(id).pos)),
   discScreen: () => w.toScreen(new THREE.Vector3(DISC.x, DISC.H, DISC.z)),
+  toScreen: (a) => w.toScreen(V(a)),
 };
