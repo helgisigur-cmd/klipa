@@ -66,10 +66,37 @@ export const disc = new THREE.Group();
 export const onDisc = (x, z) => Math.hypot(x - DISC.x, z - DISC.z) < DISC.R;
 export const floorAt = (x, z) => (onDisc(x, z) ? DISC.H : 0);
 
+// Standurinn: viðarfótur og pinni sem heldur leirhlut uppi svo hægt sé að snúa honum.
+export const stand = new THREE.Group();
+const standRod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1, 12).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#8d6e63', roughness: 0.6 }));
+{
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.1, 28), new THREE.MeshStandardMaterial({ color: '#a1887f', roughness: 0.8 }));
+  base.position.y = 0.05;
+  for (const m of [base, standRod]) { m.castShadow = true; m.receiveShadow = true; stand.add(m); }
+  stand.visible = false;
+  scene.add(stand);
+}
+export function updateStand() {
+  const h = W.held;
+  stand.visible = !!h && table.visible;
+  if (!h) return;
+  stand.position.set(h.p[0], 0, h.p[2]);
+  standRod.scale.y = Math.max(0.01, h.p[1]);
+  requestRender();
+}
+/** Hópnúmer leirhlutarins á standinum, eða null. */
+export function heldGroup() {
+  if (!W.held) return null;
+  const b = W.blobs.get(W.held.id);
+  if (!b) { W.held = null; updateStand(); return null; }
+  return b.group;
+}
+
 // ---------- Gögn ----------
 // Klípa: {id, colors:[{c,f}], mix, r, s:[x,y,z], lump, seed, axis, marks:[], clips:[],
 //         pos:[x,y,z], quat:[x,y,z,w], links:[id], group}
-export const W = { blobs: new Map(), meshes: new Map(), nextId: 1, custom: [] };
+// held: leirhlutur á standinum {id: klípan sem pinninn fer í, p: pinnapunktur, q: snúningur síðan honum var lyft}.
+export const W = { blobs: new Map(), meshes: new Map(), nextId: 1, custom: [], held: null };
 export const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export const Q = (a) => new THREE.Quaternion(a[0], a[1], a[2], a[3]);
 
@@ -143,6 +170,7 @@ export function buildGroupMeshes(list) {
 export function setTableVisible(v) {
   table.visible = v;
   disc.visible = v;
+  stand.visible = v && !!W.held;
   for (const m of W.meshes.values()) m.visible = v;
   scene.background = new THREE.Color('#f3e6cf');
   requestRender();
@@ -232,6 +260,17 @@ export function rotateGroup(g, angle, cx, cz) {
   }
 }
 
+/** Snýr leirhlut með snúningi q um punktinn P (í allar áttir). */
+export function turnGroup(g, q, P) {
+  for (const b of members(g)) {
+    const v = V(b.pos).sub(P).applyQuaternion(q).add(P);
+    b.pos = [v.x, v.y, v.z];
+    const nq = Q(b.quat).premultiply(q).normalize();
+    b.quat = [nq.x, nq.y, nq.z, nq.w];
+    syncMesh(b);
+  }
+}
+
 /** Reiknar leirhluti upp á nýtt út frá tengingum (eftir að klípa losnar). */
 export function regroup() {
   const seen = new Set();
@@ -280,6 +319,12 @@ export function squash(id, amount = 1) {
 export function settle(g, done) {
   const ms = members(g);
   if (!ms.length) { if (done) done(null); return; }
+  if (g === heldGroup()) {
+    // Á standinum dettur ekkert.
+    for (const b of ms) rebuild(b);
+    if (done) done(null);
+    return;
+  }
   const down = new THREE.Vector3(0, -1, 0);
   let low = null, lowGap = Infinity, lowExt = 0;
   for (const b of ms) {
@@ -422,7 +467,7 @@ const listeners = [];
 export const onChange = (fn) => listeners.push(fn);
 const changed = () => listeners.forEach((f) => f());
 
-export const snapshot = () => JSON.stringify({ v: 2, nextId: W.nextId, custom: W.custom, blobs: [...W.blobs.values()] });
+export const snapshot = () => JSON.stringify({ v: 2, nextId: W.nextId, custom: W.custom, held: W.held, blobs: [...W.blobs.values()] });
 
 function migrate(b) {
   if (!b.colors) b.colors = [{ c: b.color || '#e8473b', f: 1 }];
@@ -441,7 +486,9 @@ export function restore(json) {
   for (const b of s.blobs) W.blobs.set(b.id, migrate(b));
   W.nextId = s.nextId;
   W.custom = s.custom || [];
+  W.held = s.held || null;
   for (const b of W.blobs.values()) rebuild(b);
+  updateStand();
   changed();
 }
 

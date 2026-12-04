@@ -52,6 +52,7 @@ export function setHint(on) {
 // ---------- Verkfæri ----------
 const ICONS = {
   hand: `<path d="M22 34V14a4 4 0 0 1 8 0v16M30 28V10a4 4 0 0 1 8 0v18M38 28V13a4 4 0 0 1 8 0v19M46 30v-9a4 4 0 0 1 8 0v17c0 12-8 20-19 20-8 0-12-4-17-10l-8-10a4 4 0 0 1 6-5l4 4" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`,
+  stand: `<path d="M10 20a24 24 0 0 1 10-12M54 20a24 24 0 0 0-10-12" fill="none" stroke="#6b4b2a" stroke-width="3.5" stroke-linecap="round"/><path d="M17 5l3 3-4 2M47 5l-3 3 4 2" fill="none" stroke="#6b4b2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 56V30" stroke="#8d6e63" stroke-width="5" stroke-linecap="round"/><ellipse cx="32" cy="56" rx="17" ry="5" fill="#a1887f" stroke="#6d4c41" stroke-width="3"/><circle cx="32" cy="22" r="12" fill="#ef6c57" stroke="#8a3a2c" stroke-width="3"/>`,
   roller: `<rect x="16" y="22" width="32" height="20" rx="10" fill="#e9b97a" stroke="#8a5a3c" stroke-width="3"/><rect x="4" y="28" width="12" height="8" rx="4" fill="#c98a4b" stroke="#8a5a3c" stroke-width="3"/><rect x="48" y="28" width="12" height="8" rx="4" fill="#c98a4b" stroke="#8a5a3c" stroke-width="3"/>`,
   knife: `<path d="M10 46 L44 12 C50 8 56 12 52 18 L24 46 Z" fill="#cfd8dc" stroke="#546e7a" stroke-width="3" stroke-linejoin="round"/><rect x="6" y="44" width="22" height="10" rx="5" transform="rotate(-45 17 49)" fill="#ef6c57" stroke="#8a3a2c" stroke-width="3"/>`,
   pick: `<path d="M12 52 L50 14" stroke="#d9a86a" stroke-width="7" stroke-linecap="round"/><path d="M46 18 L54 10" stroke="#8a5a3c" stroke-width="3" stroke-linecap="round"/><path d="M12 52 L50 14" stroke="#8a5a3c" stroke-width="1.5" stroke-linecap="round" opacity=".4"/>`,
@@ -63,7 +64,7 @@ const ICONS = {
   eyes: `<circle cx="21" cy="32" r="13" fill="#fff" stroke="#555" stroke-width="3"/><circle cx="43" cy="32" r="13" fill="#fff" stroke="#555" stroke-width="3"/><circle cx="24" cy="34" r="5.5" fill="#222"/><circle cx="46" cy="34" r="5.5" fill="#222"/>`,
 };
 
-export const TOOLS = ['hand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'];
+export const TOOLS = ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'];
 const STAMPS = ['star', 'heart', 'circle'];
 export const ui = { tool: 'hand', stamp: 'star', mode: 'table' };
 

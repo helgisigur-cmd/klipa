@@ -20,6 +20,7 @@ import {
 } from './ui.js';
 
 const LIFT = 0.7;
+const LIFT_PX = 56;
 const MIN_R = 0.12, MAX_R = 0.8, GROW_TIME = 2.4, START_LUMP = 0.2;
 const TAKE_H = 0.6;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -222,7 +223,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const x = e.clientX, y = e.clientY, pid = e.pointerId;
   const before = w.snapshot();
   const tool = ui.tool;
-  const base = { before, x, y, x0: x, y0: y, t0: now() };
+  const base = { before, x, y, x0: x, y0: y, t0: now(), touch: e.pointerType === 'touch' };
 
   if (tool === 'knife') {
     active.set(pid, { ...base, mode: 'knife', path: [[x, y]] });
@@ -237,6 +238,7 @@ canvas.addEventListener('pointerdown', (e) => {
     if (tool === 'hand' && others.length >= 2) { threeFingers(pid, b, others); return; }
     if (others.length) return;
     const st = { ...base, id: b.id, group: b.group, hit };
+    if (tool === 'stand') { active.set(pid, { ...st, mode: 'standTap' }); return; }
     if (tool === 'hand' || tool === 'mix') active.set(pid, { ...st, mode: 'press' });
     else if (tool === 'roller') active.set(pid, { ...st, mode: 'roller', acc: 0, changed: false });
     else if (tool === 'pick' || tool === 'fork') active.set(pid, { ...st, mode: 'groove', cur: null, last: null, lastSound: 0, changed: false });
@@ -254,7 +256,7 @@ canvas.addEventListener('pointerdown', (e) => {
   {
     const groups = new Set();
     for (const b of W.blobs.values()) {
-      if (w.busyGroups.has(b.group)) continue;
+      if (w.busyGroups.has(b.group) || b.group === w.heldGroup()) continue;
       const c = w.groupCenter(b.group);
       if (w.onDisc(c.x, c.z)) groups.add(b.group);
     }
@@ -273,8 +275,15 @@ window.addEventListener('pointermove', (e) => {
   switch (s.mode) {
     case 'take': takeMove(s, x, y); break;
     case 'press':
-      if (Math.hypot(x - s.x0, y - s.y0) > 10 && W.blobs.has(s.id)) { beginDrag(s, x, y); dragMove(s, x, y, 0, 0); }
+      if (Math.hypot(x - s.x0, y - s.y0) > 10 && W.blobs.has(s.id)) {
+        // Á standinum: kjarninn snýst, aðrar klípur losna og má færa á nýjan stað.
+        if (W.blobs.get(s.id).group === w.heldGroup()) {
+          if (s.id === W.held.id) { s.mode = 'turn'; turnHeld(x - s.x0, y - s.y0); s.changed = true; } else { pluck(s, x, y); dragMove(s, x, y, 0, 0); }
+        } else { beginDrag(s, x, y); dragMove(s, x, y, 0, 0); }
+      }
       break;
+    case 'turn': turnHeld(sx, sy); break;
+    case 'empty': if (w.heldGroup() !== null) { turnHeld(sx, sy); s.changed = true; } break;
     case 'drag': dragMove(s, x, y, sx, sy); break;
     case 'pinch': pinchMove(s); break;
     case 'pinchPartner': pinchMove(active.get(s.partner)); break;
@@ -310,6 +319,8 @@ function endPointer(e) {
     case 'tap': if (tap) tapTool(s); break;
     case 'knife': endKnife(s); break;
     case 'spin': if (Math.abs(s.turned) > 0.01) w.commit(s.before); break;
+    case 'standTap': if (tap) toggleHold(s); break;
+    case 'turn': case 'empty': if (s.changed) w.save(); break;
     case 'zoom': case 'zoomPartner': { const o = active.get(s.partner); if (o) o.mode = 'none'; break; }
     default: break;
   }
@@ -393,6 +404,8 @@ function dragMove(s, x, y, sx, sy) {
     if (s.shake.length >= 3) detach(s);
   }
 
+  // Á snertiskjá lyftist leirinn upp fyrir fingurinn svo barnið sjái hvert hann fer.
+  if (s.touch) { s.lift = Math.min(LIFT_PX, (s.lift || 0) + 6); y -= s.lift; }
   const other = w.pickBlob(x, y, s.group, 20);
   if (other) {
     const ob = other.blob;
@@ -606,6 +619,124 @@ function fromShelf(e, item) {
   sfx.pick();
   sfx.buzz(10);
 }
+
+// ---------- Standurinn: lyfta leirhlut upp á pinna og snúa honum í allar áttir ----------
+const putBtn = document.getElementById('putdown');
+function showPut() { putBtn.hidden = w.heldGroup() === null; }
+w.onChange(showPut);
+
+function toggleHold(s) {
+  const b = W.blobs.get(s.id);
+  if (!b || w.busyGroups.has(b.group)) return;
+  if (b.group === w.heldGroup()) { release(); return; }
+  if (w.heldGroup() !== null) { release(() => hold(b, w.snapshot())); return; }
+  hold(b, s.before);
+}
+
+function hold(b, before) {
+  const g = b.group;
+  const ms = w.members(g);
+  // Pinninn fer í stærstu klípuna.
+  const core = ms.reduce((m, o) => (o.r ** 3 * o.s[0] * o.s[1] * o.s[2] > m.r ** 3 * m.s[0] * m.s[1] * m.s[2] ? o : m), ms[0]);
+  const P = V(core.pos);
+  let R = 0;
+  for (const o of ms) R = Math.max(R, V(o.pos).distanceTo(P) + o.r * Math.max(...o.s));
+  const y0 = P.y, y1 = Math.max(1.5, R + 0.35);
+  W.held = { id: core.id, p: [P.x, y0, P.z], q: [0, 0, 0, 1] };
+  w.updateStand();
+  const start = ms.map((o) => o.pos[1]);
+  w.busyGroups.add(g);
+  sfx.stretch(0.5);
+  w.tween(420, (k) => {
+    const e = k * k * (3 - 2 * k);
+    W.held.p[1] = y0 + (y1 - y0) * e;
+    ms.forEach((o, i) => { o.pos[1] = start[i] + (y1 - y0) * e; w.syncMesh(o); });
+    w.updateStand();
+  }, () => {
+    w.busyGroups.delete(g);
+    rebuildGroup(g);
+    sfx.ding();
+    sfx.buzz(15);
+    ui.tool = 'hand';
+    renderTools(undefined, settings.level().tools);
+    w.commit(before);
+  });
+}
+
+/** Leggur leirhlutinn aftur á borðið, uppréttan en snúinn eins og barnið sneri honum. */
+function release(done) {
+  const g = w.heldGroup();
+  if (g === null || w.busyGroups.has(g)) return;
+  const before = w.snapshot();
+  const R = Q(W.held.q);
+  let v = new THREE.Vector3(0, 0, 1).applyQuaternion(R), yaw;
+  if (Math.abs(v.y) < 0.9) yaw = Math.atan2(v.x, v.z);
+  else { v = new THREE.Vector3(1, 0, 0).applyQuaternion(R); yaw = Math.atan2(-v.z, v.x); }
+  const delta = new THREE.Quaternion().setFromAxisAngle(UP, yaw).multiply(R.clone().invert());
+  const P = V(W.held.p);
+  const ms = w.members(g);
+  const start = ms.map((o) => ({ pos: V(o.pos), quat: Q(o.quat) }));
+  const I = new THREE.Quaternion();
+  w.busyGroups.add(g);
+  w.tween(380, (k) => {
+    const q = I.clone().slerp(delta, k * k * (3 - 2 * k));
+    ms.forEach((o, i) => {
+      const p = start[i].pos.clone().sub(P).applyQuaternion(q).add(P);
+      o.pos = [p.x, p.y, p.z];
+      const nq = start[i].quat.clone().premultiply(q);
+      o.quat = [nq.x, nq.y, nq.z, nq.w];
+      w.syncMesh(o);
+    });
+  }, () => {
+    w.busyGroups.delete(g);
+    W.held = null;
+    w.updateStand();
+    w.settle(g, (low) => {
+      sfx.thud();
+      if (low) w.squash(low.id, 0.6);
+      w.commit(before);
+      if (done) done();
+    });
+  });
+}
+
+function turnHeld(dx, dy) {
+  const g = w.heldGroup();
+  if (g === null || w.busyGroups.has(g)) return;
+  const right = new THREE.Vector3().setFromMatrixColumn(w.camera.matrixWorld, 0);
+  const q = new THREE.Quaternion().setFromAxisAngle(UP, dx * 0.012)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(right, dy * 0.012));
+  w.turnGroup(g, q, V(W.held.p));
+  const h = Q(W.held.q).premultiply(q).normalize();
+  W.held.q = [h.x, h.y, h.z, h.w];
+  const t = now();
+  if (!turnHeld.t || t - turnHeld.t > 120) { turnHeld.t = t; sfx.tick(); }
+}
+
+// Klípa (og það sem á henni hangir) losnar af leirhlutnum á standinum og má festa annars staðar.
+function pluck(s, x, y) {
+  const b = W.blobs.get(s.id);
+  const keep = new Set([W.held.id]);
+  const stack = [W.held.id];
+  while (stack.length) {
+    const o = W.blobs.get(stack.pop());
+    for (const id of o.links) if (id !== b.id && !keep.has(id)) { keep.add(id); stack.push(id); }
+  }
+  for (const id of b.links.filter((i) => keep.has(i))) {
+    const o = W.blobs.get(id);
+    o.links = o.links.filter((i) => i !== b.id);
+    b.links = b.links.filter((i) => i !== id);
+  }
+  w.regroup();
+  rebuildGroup(b.group);
+  rebuildGroup(w.heldGroup());
+  const q = w.rayPlane(x, y, b.pos[1]) || V(b.pos);
+  Object.assign(s, dragState(b, b.pos[1], [b.pos[0] - q.x, b.pos[2] - q.z]), { changed: true });
+  sfx.unstick();
+  sfx.buzz(15);
+}
+
+putBtn.addEventListener('click', () => { sfx.unlock(); release(); });
 
 // ---------- Aðdráttur: tveir fingur á auðu borði, eða músarhjól ----------
 function startZoom(pid, [firstId, first], x, y) {

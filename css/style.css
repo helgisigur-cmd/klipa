@@ -37,7 +37,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 #top > * { pointer-events: auto; }
 
 /* Stór afturkallshnappur, alltaf á sama stað. */
-#undo, #zoomout {
+#undo, #zoomout, #putdown {
   flex: none;
   width: 76px;
   height: 76px;
@@ -50,10 +50,10 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   touch-action: manipulation;
   transition: transform 0.08s, opacity 0.2s;
 }
-#zoomout[hidden], body.studio #zoomout, body.wire #zoomout, body.bio #zoomout { display: none; }
-#undo:active, #zoomout:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9c3a0, 0 4px 8px rgba(80, 50, 20, 0.25); }
+#zoomout[hidden], #putdown[hidden], body.studio #zoomout, body.wire #zoomout, body.bio #zoomout, body.studio #putdown, body.wire #putdown, body.bio #putdown { display: none; }
+#undo:active, #zoomout:active, #putdown:active { transform: translateY(4px); box-shadow: 0 2px 0 #d9c3a0, 0 4px 8px rgba(80, 50, 20, 0.25); }
 #undo:disabled { opacity: 0.35; }
-#zoomout svg, #undo svg { width: 100%; height: 100%; }
+#putdown svg, #zoomout svg, #undo svg { width: 100%; height: 100%; }
 
 /* Hillan: viðarfjöl með tilbúnum leirhlutum. */
 #shelf {
@@ -168,7 +168,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* Sími: minni hnappar. */
 @media (max-height: 500px) {
-  #undo, #zoomout { width: 56px; height: 56px; padding: 10px; }
+  #undo, #zoomout, #putdown { width: 56px; height: 56px; padding: 10px; }
   #shelf { min-height: 52px; }
   .shelf-item { width: 48px; height: 48px; }
   .tool { width: 50px; height: 50px; padding: 5px; border-radius: 14px; }
@@ -204,7 +204,8 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 }
 #modes button svg { width: 100%; height: 100%; display: block; }
 #modes button.on { opacity: 1; background: #ffe2a8; box-shadow: inset 0 0 0 3px #f2b54a; }
-#tools { top: calc(50% + 40px); max-height: calc(100% - 200px); }
+#tools { top: calc(50% + 40px); max-height: calc(100% - 170px); }
+@media (max-height: 900px) and (min-height: 501px) { .tool { width: 58px; height: 58px; padding: 7px; } #tools { gap: 6px; } }
 
 #studio { display: none; }
 body.studio #studio { display: block; }
