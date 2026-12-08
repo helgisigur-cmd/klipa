@@ -86,6 +86,7 @@ const isRound = (b) => b.lump === 0 && !b.marks.length && b.s.every((v) => Math.
 
 function ballStep(b, s) {
   const was = isRound(b);
+  delete b.form;
   b.s = b.s.map((v) => v + (1 - v) * 0.4);
   const k = Math.cbrt(1 / (b.s[0] * b.s[1] * b.s[2]));
   b.s = b.s.map((v) => (Math.abs(v * k - 1) < 0.03 ? 1 : v * k));
@@ -105,6 +106,7 @@ function ballStep(b, s) {
 
 // Pylsa: langi ásinn (x) liggur þvert á hreyfinguna.
 function sausageStep(b, motion) {
+  delete b.form;
   const perp = new THREE.Vector3(-motion.z, 0, motion.x).normalize();
   setQuat(b, new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-perp.z, perp.x)));
   const L = Math.min(5.5, (b.s[0] > 1.05 && b.s[0] >= b.s[2] ? b.s[0] : 1) * 1.14);
@@ -452,7 +454,7 @@ function dragMove(s, x, y, sx, sy) {
 // Rúllun: hringhreyfing gerir kúlu, bein hreyfing fram og til baka gerir pylsu.
 function roll(s, a, mv, sx, sy) {
   const d = mv.length();
-  if (d > 1e-4) {
+  if (d > 1e-4 && !a.form) {
     const long = a.s[0] > 1.3 && a.s[0] > a.s[2] * 1.2;
     let axis, ang;
     if (long) {
@@ -554,6 +556,7 @@ function merge(s, a, b) {
   b.mix = list.length > 1 ? Math.min(a.mix, b.mix) * 0.5 : 0;
   b.r = Math.cbrt(tot);
   b.s = [1, 1, 1];
+  delete b.form;
   b.lump = Math.max(b.lump, 0.12);
   b.marks = [];
   b.clips = [];
@@ -1048,6 +1051,9 @@ function tapTool(s) {
     sfx.stamp();
     sfx.buzz(20);
     w.commit(s.before);
+  } else if (ui.tool === 'cutter') {
+    cookie(b, ui.cutter);
+    w.commit(s.before);
   } else if (ui.tool === 'eyes') {
     const n = h.normal.normalize();
     const eyeR = clamp(0.3 * b.r * Math.min(...b.s), 0.07, 0.2);
@@ -1065,6 +1071,30 @@ function tapTool(s) {
     sfx.buzz(20);
     w.commit(s.before);
   }
+}
+
+// ---------- Kökuform ----------
+// Klípan verður að flatri köku í lögun formsins. Rúmmálið helst svipað.
+function cookie(b, form) {
+  const single = w.members(b.group).length === 1;
+  const vol = b.s[0] * b.s[1] * b.s[2];
+  const ny = Math.min(b.s[1], 0.4);
+  const side = Math.min(2.6, Math.sqrt((vol / ny) * 1.25));
+  b.s = [side, ny, side];
+  b.form = form;
+  b.lump = 0;
+  b.marks = b.marks.filter((m) => m.type !== 'pull');
+  unclip(b);
+  if (single) {
+    // Leggst flöt á borðið og snýr upp að barninu.
+    setQuat(b, new THREE.Quaternion());
+    restOnFloor(b);
+  }
+  w.rebuild(b);
+  w.squash(b.id, 0.7);
+  sfx.stamp();
+  setTimeout(() => sfx.plop(0.2), 80);
+  sfx.buzz(25);
 }
 
 // ---------- Leirhnífur ----------

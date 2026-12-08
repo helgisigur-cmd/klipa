@@ -205,7 +205,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
 #modes button svg { width: 100%; height: 100%; display: block; }
 #modes button.on { opacity: 1; background: #ffe2a8; box-shadow: inset 0 0 0 3px #f2b54a; }
 #tools { top: calc(50% + 40px); max-height: calc(100% - 170px); }
-@media (max-height: 900px) and (min-height: 501px) { .tool { width: 58px; height: 58px; padding: 7px; } #tools { gap: 6px; } }
+@media (max-height: 900px) and (min-height: 501px) { .tool { width: 54px; height: 54px; padding: 6px; } #tools { gap: 5px; } }
 
 #studio { display: none; }
 body.studio #studio { display: block; }
@@ -329,8 +329,13 @@ body.playing #st-left, body.playing #st-shoot, body.playing #st-speed, body.play
   background: rgba(255, 250, 240, 0.95);
   box-shadow: 0 8px 20px rgba(80, 50, 20, 0.3);
   animation: pop 0.35s ease-out;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 180px);
 }
 #st-magic[hidden], #sets[hidden] { display: none; }
+/* Bil milli hreyfinga sem færa leikarann og hreyfinga á staðnum. */
+#st-magic button[data-style="wave"] { margin-left: 14px; }
 #st-magic button {
   width: 78px;
   height: 78px;

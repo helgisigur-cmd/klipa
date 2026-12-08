@@ -333,6 +333,36 @@ export function gait(rig, style, ph, k, base) {
     } else {
       turn('c1', side, -0.4 * air); turn('c3', side, -0.3 * air); turn('tailBase', up, 0.5 * s);
     }
+  } else if (style === 'wave') {
+    // Veifa: önnur höndin upp og sveiflast (dýr dilla skottinu, fuglar blaka).
+    if (t === 'karl') { turn('shoulderR', f, -2.4); turn('elbowR', f, 0.55 * s); }
+    else if (t === 'dyr') { turn('tail', up, 0.7 * s); turn('tail', side, -0.4); turn('neck', up, 0.15 * s); }
+    else if (t === 'fugl') { turn('wingL', f, -1.1 * Math.abs(s)); turn('wingR', f, 1.1 * Math.abs(s)); }
+    else if (t === 'fiskur') { turn('finL', side, 0.6 * s); turn('finR', side, -0.6 * s); turn('tail', up, 0.3 * s); }
+    else { turn('c4', side, -0.5); turn('head', up, 0.5 * s); }
+  } else if (style === 'dance') {
+    const b = Math.abs(s);
+    if (t === 'karl') {
+      turn('shoulderL', f, 1.3 + 0.8 * s); turn('shoulderR', f, -1.3 + 0.8 * s);
+      turn('elbowL', f, 0.6); turn('elbowR', f, -0.6);
+      turn('pelvis', up, 0.25 * s);
+      turn('kneeL', side, -0.5 * Math.max(0, s)); turn('kneeR', side, -0.5 * Math.max(0, -s));
+      turn('neck', f, 0.2 * s);
+    } else if (t === 'dyr') {
+      turn('fLegL', side, -0.7 * b); turn('fLegR', side, -0.7 * b); turn('tail', up, 0.6 * s); turn('neck', f, 0.25 * s);
+    } else if (t === 'fugl') {
+      turn('wingL', f, -0.9 * b); turn('wingR', f, 0.9 * b); turn('neck', f, 0.3 * s); turn('tail', up, 0.4 * s);
+    } else {
+      for (const [n, o] of [['c0', -1.2], ['c1', 0], ['c3', 1.2], ['c4', 2.4], ['head', 3], ['tailBase', 0], ['tail', 1], ['body', 0]]) {
+        turn(n, up, (n === 'body' ? 0.2 : 0.55) * Math.sin(ph * Math.PI * 2 + o));
+      }
+    }
+  } else if (style === 'yes') {
+    const n = t === 'ormur' ? 'c4' : t === 'fiskur' ? 'body' : 'neck';
+    turn(n, side, 0.35 * s);
+  } else if (style === 'no') {
+    const n = t === 'ormur' ? 'c4' : t === 'fiskur' ? 'body' : 'neck';
+    turn(n, up, 0.55 * s);
   } else {
     if (t === 'karl') { turn('shoulderL', f, 1.2); turn('shoulderR', f, -1.2); turn('hipL', side, 0.2); turn('hipR', side, -0.2); }
     else if (t === 'fugl') { turn('wingL', f, -0.8 * s); turn('wingR', f, 0.8 * s); }

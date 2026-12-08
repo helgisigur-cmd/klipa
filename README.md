@@ -33,9 +33,10 @@ Leir sem er dreginn aftur ofan í dós hverfur. Blandaðir litir fá sína eigin
 | Draga klípu á snertiskjá | Klípan lyftist aðeins upp fyrir fingurinn svo sést hvar hún festist |
 | Draga leirhlut upp á hilluna | Geymir hann; dragðu hann aftur niður til að fá afrit |
 
-**Verkfærabakkinn** (hægra megin): hönd, kökukefli (fletur), leirhnífur (sker í tvennt eða
+**Verkfærabakkinn** (hægra megin): hönd, standur (lyftir leirhlut á pinna til að snúa honum), kökukefli (fletur), leirhnífur (sker í tvennt eða
 gerir munn), tannstöngull (línur og göt), gaffall (hár og feldur), stimplar (stjarna, hjarta,
-hringur; ýttu aftur til að skipta), blanda (dragðu klípu á aðra og hnoðaðu í marmara, svo
+hringur; ýttu aftur til að skipta), kökuform (hjarta, stjarna, blóm, hönd, hringur; ýttu aftur til að
+skipta, pikkaðu svo á leirinn og hann verður að flatri köku í laginu), blanda (dragðu klípu á aðra og hnoðaðu í marmara, svo
 nýjan lit) og augnastimpill (tilbúin augu).
 
 Stóri afturkallshnappurinn er efst til vinstri. Allt vistast sjálfkrafa á tækinu.
@@ -57,7 +58,7 @@ Stóri afturkallshnappurinn er efst til vinstri. Allt vistast sjálfkrafa á tæ
 | Filmuræman | Allar myndirnar; ýttu á mynd til að breyta henni, afrita eða eyða |
 | Laukhúð | Fyrri myndin sést gegnsæ svo auðvelt er að færa leikarann aðeins |
 | Spila | Spilar myndina; hraðahnappurinn skiptir á milli 6, 8 og 12 mynda á sekúndu |
-| Töfrasproti | Veldu leikara, ýttu á sprotann, dragðu leikarann þangað sem hann á að fara og veldu **hopp**, **labb** eða **svif**; appið býr til allar myndirnar á milli |
+| Töfrasproti | Veldu leikara, ýttu á sprotann, dragðu leikarann þangað sem hann á að fara og veldu **hopp**, **labb** eða **svif**; appið býr til allar myndirnar á milli. Ef leikarinn er ekki færður labbar hann sjálfur áfram. Á staðnum: **veifa**, **dansa**, **kinka kolli** og **hrista haus** (grindin hreyfist; leikarar án grindar dilla sér) |
 
 **Lokið þegar:** barn býr til leirmynd af leirkarli sem hoppar yfir sviðið.
 
@@ -100,14 +101,14 @@ hendur sveiflast, vængir blaka og ormar hlykkjast.
 ### Frágangur (Áfangi 5)
 
 - **Stillingar foreldra:** litla tannhjólið neðst í hægra horninu, á bak við foreldrahlið.
-  - *Aldursstig:* **Litla borðið** (4–6 ára: höndin og augnastimpillinn, engin vírgrind, leirkarlar fá
+  - *Aldursstig:* **Litla borðið** (4–6 ára: höndin, standurinn, kökuformið og augnastimpillinn, engin vírgrind, leirkarlar fá
     grind sjálfkrafa í myndaverinu, allt að 60 myndir), **Stóra borðið** (7–9 ára: öll verkfæri,
     vírgrind og rödd, allt að 150 myndir) og **Smiðjan** (10–12 ára: allt, líka svipbrigði, tónlist og
     hljóðbrellur). Sjálfgefið er Smiðjan.
   - *Verkfærabakkinn* hægra eða vinstra megin (fyrir örvhenta).
   - *Áminning um hvíld* eftir 20, 30 eða 45 mínútur: „Leirinn þarf að hvíla sig!“
   - *Upplestur:* foreldri les inn hvert skref leiðbeiningaspjaldanna; upptakan er geymd á tækinu.
-- **Leiðbeiningaspjöld** (bókin vinstra megin á leirborðinu): leirkarl, snigill og lundi, skref fyrir
+- **Leiðbeiningaspjöld** (bókin vinstra megin á leirborðinu): leirkarl, snigill, lundi og blóm (með kökuforminu), skref fyrir
   skref með mynd og hreyfingu. Hátalarinn les skrefið upp: fyrst upptaka foreldris, annars íslenskur
   talgervill tækisins ef hann er til.
 - **Sími:** verkfærabakkinn er í tveimur dálkum og allt minnkar; ef síminn er uppréttur er beðið um

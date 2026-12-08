@@ -3,9 +3,9 @@ const KEY = 'klipa.stillingar';
 
 // Hvað er í boði á hverju aldursstigi.
 export const LEVELS = {
-  litla: { tools: ['hand', 'stand', 'eyes'], wire: false, faces: false, sound: false, music: false, maxFrames: 60, autoRig: true },
-  stora: { tools: ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'], wire: true, faces: false, sound: true, music: false, maxFrames: 150, autoRig: false },
-  smidjan: { tools: ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'], wire: true, faces: true, sound: true, music: true, maxFrames: 400, autoRig: false },
+  litla: { tools: ['hand', 'stand', 'cutter', 'eyes'], wire: false, faces: false, sound: false, music: false, maxFrames: 60, autoRig: true },
+  stora: { tools: ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'cutter', 'mix', 'eyes'], wire: true, faces: false, sound: true, music: false, maxFrames: 150, autoRig: false },
+  smidjan: { tools: ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'cutter', 'mix', 'eyes'], wire: true, faces: true, sound: true, music: true, maxFrames: 400, autoRig: false },
 };
 
 let S = { level: 'smidjan', lefty: false, rest: 0 };

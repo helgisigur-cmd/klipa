@@ -8,6 +8,8 @@ export const COLORS = [
   '#f6d5b8', '#d9a47a', '#8d5a3b',
 ];
 
+import { SHAPES, shapePath } from './shapes.js';
+
 const $ = (id) => document.getElementById(id);
 
 // ---------- Leirdósir ----------
@@ -64,13 +66,17 @@ const ICONS = {
   eyes: `<circle cx="21" cy="32" r="13" fill="#fff" stroke="#555" stroke-width="3"/><circle cx="43" cy="32" r="13" fill="#fff" stroke="#555" stroke-width="3"/><circle cx="24" cy="34" r="5.5" fill="#222"/><circle cx="46" cy="34" r="5.5" fill="#222"/>`,
 };
 
-export const TOOLS = ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'mix', 'eyes'];
+export const TOOLS = ['hand', 'stand', 'roller', 'knife', 'pick', 'fork', 'stamp', 'cutter', 'mix', 'eyes'];
 const STAMPS = ['star', 'heart', 'circle'];
-export const ui = { tool: 'hand', stamp: 'star', mode: 'table' };
+export const ui = { tool: 'hand', stamp: 'star', cutter: 'hjarta', mode: 'table' };
+// Kökuform: málmrammi í lögun formsins með bleikum leir innan í.
+for (const f of SHAPES) {
+  ICONS[`cutter_${f}`] = `<path d="${shapePath(f, 32, 33, 24)}" fill="#f8bbd0" stroke="#78909c" stroke-width="5" stroke-linejoin="round"/><path d="${shapePath(f, 32, 33, 24)}" fill="none" stroke="#cfd8dc" stroke-width="1.5" stroke-linejoin="round"/>`;
+}
 
 const toolsEl = $('tools');
 function toolSvg(t) {
-  const key = t === 'stamp' ? `stamp_${ui.stamp}` : t;
+  const key = t === 'stamp' ? `stamp_${ui.stamp}` : t === 'cutter' ? `cutter_${ui.cutter}` : t;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${ICONS[key]}</svg>`;
 }
 let lastPick = () => {};
@@ -88,6 +94,11 @@ export function renderTools(onPick = lastPick, allowed = TOOLS) {
       // Stimpillinn skiptir um lögun ef ýtt er aftur á hann.
       if (t === 'stamp' && ui.tool === 'stamp') {
         ui.stamp = STAMPS[(STAMPS.indexOf(ui.stamp) + 1) % STAMPS.length];
+        b.innerHTML = toolSvg(t);
+      }
+      // Kökuformið líka: hjarta, stjarna, blóm, hönd, hringur.
+      if (t === 'cutter' && ui.tool === 'cutter') {
+        ui.cutter = SHAPES[(SHAPES.indexOf(ui.cutter) + 1) % SHAPES.length];
         b.innerHTML = toolSvg(t);
       }
       ui.tool = t;

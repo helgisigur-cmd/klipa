@@ -6,11 +6,13 @@
 //  3. för ("marks"): holur, oddar og rásir (tannstöngull, gaffall, hnífur, stimplar).
 //     Þau eru geymd í "stikarúmi" (stefna á einingarkúlu) svo þau fylgja leirnum;
 //  4. skurðir ("clips"): flötur þar sem leirhnífur skar klípuna í tvennt;
+//  2b. kökuform ("form"): flöt kaka með beinum köntum í lögun formsins (hjarta, stjarna...);
 //  5. snertifletir: flatt út og bólgin brún þar sem klípan snertir aðra klípu eða borðið.
 // Litur er geymdur sem listi af litum ("colors") með hlutföllum; tveir eða fleiri
 // litir sjást sem marmari sem rennur saman eftir því sem "mix" hækkar.
 import * as THREE from 'three';
 import { rng } from './texture.js';
+import { rho } from './shapes.js';
 
 // ---------- Grunnkúlur í tveimur upplausnum ----------
 const bases = new Map();
@@ -34,6 +36,7 @@ function baseFor(w, h) {
 
 const hasGroove = (b) => b.marks && b.marks.some((m) => m.type === 'groove');
 function resFor(b) {
+  if (b.form) return [176, 48];
   if (hasGroove(b) || b.r > 0.55) return [128, 96];
   if (b.r > 0.3 || (b.marks && b.marks.length)) return [80, 60];
   return [56, 42];
@@ -84,7 +87,11 @@ export function mixedColor(colors) {
 // ---------- Mál ----------
 /** Fjarlægð frá miðju að yfirborði í stefnu u (staðbundið hnitakerfi). */
 export function extentLocal(b, u) {
-  const s = b.s;
+  let s = b.s;
+  if (b.form) {
+    const k = rho(b.form, Math.atan2(-u[2], u[0]));
+    s = [s[0] * k, s[1], s[2] * k];
+  }
   const q = (u[0] / s[0]) ** 2 + (u[1] / s[1]) ** 2 + (u[2] / s[2]) ** 2;
   let e = b.r / Math.sqrt(q || 1);
   if (b.clips) {
@@ -171,8 +178,16 @@ export function buildBlobGeometry(b, contacts) {
       p = p > 0 ? p * p * p : 0;
       rr = 1 + b.lump * (0.9 * n + 1.6 * p);
     }
-    // 2. Sporbaugur.
-    let vx = dx * s[0] * r * rr, vy = dy * s[1] * r * rr, vz = dz * s[2] * r * rr;
+    // 2. Sporbaugur, eða kaka í lögun kökuformsins (flatur toppur, beinir kantar, mjúk brún).
+    let vx, vy, vz;
+    if (b.form) {
+      const h = Math.hypot(dx, dz);
+      const hp = Math.pow(h, 0.22), vp = Math.sign(dy) * Math.pow(Math.abs(dy), 0.3);
+      const k = h > 1e-6 ? (hp * rho(b.form, Math.atan2(-dz, dx))) / h : 0;
+      vx = dx * k * s[0] * r * rr; vy = vp * s[1] * r * rr; vz = dz * k * s[2] * r * rr;
+    } else {
+      vx = dx * s[0] * r * rr; vy = dy * s[1] * r * rr; vz = dz * s[2] * r * rr;
+    }
 
     // 3. För, færð eftir normal sporbaugsins.
     if (marks.length) {

@@ -511,11 +511,21 @@ function endMagic() {
   updateGhosts();
 }
 
+// Hreyfingar á staðnum: [fjöldi ramma, fjöldi sveiflna].
+const IN_PLACE = { wave: [18, 3], dance: [28, 4], yes: [12, 2.5], no: [12, 2.5] };
+
 function makeMagic(style) {
   const a = S.actors.find((x) => x.id === magic.id);
   if (!a) { endMagic(); return; }
+  if (IN_PLACE[style]) { makeMove(a, style); return; }
   pushUndo();
   const p0 = magic.start, p1 = poseOf(a);
+  // Labb án þess að leikarinn hafi verið færður: hann labbar áfram þangað sem hann snýr.
+  if (style === 'walk' && Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) < 0.2) {
+    const ang = p0[3] + (a._fwd || 0);
+    p1[0] = clamp(p0[0] + Math.sin(ang) * 2.4, -BOUNDS.x, BOUNDS.x);
+    p1[2] = clamp(p0[2] + Math.cos(ang) * 2.4, BOUNDS.zMin, BOUNDS.zMax);
+  }
   const dx = p1[0] - p0[0], dz = p1[2] - p0[2];
   const dist = Math.hypot(dx, dz);
   const face = dist > 0.2 ? Math.atan2(dx, dz) - (a._fwd || 0) : p0[3];
@@ -571,6 +581,49 @@ function makeMagic(style) {
   sfx.plop(0.4);
   sfx.buzz(25);
 }
+// Veifa, dansa, kinka kolli, hrista haus: leikarinn stendur kyrr en grindin hreyfist.
+// Leikarar án grindar dilla sér í staðinn.
+function makeMove(a, style) {
+  pushUndo();
+  const p = poseOf(a);
+  const rig = a.rig && a.rig.pushed ? a.rig : null;
+  const [N, cycles] = IN_PLACE[style];
+  const base = currentFrame();
+  const list = [];
+  const prev = cursor === null ? S.frames[S.frames.length - 1] : S.frames[cursor];
+  if (!prev || JSON.stringify(prev.a[a.id]) !== JSON.stringify(p)) {
+    const f0 = JSON.parse(JSON.stringify(base));
+    f0.a[a.id] = [...p];
+    list.push(f0);
+  }
+  for (let k = 1; k <= N; k++) {
+    const t = k / N;
+    const env = k === N ? 0 : Math.min(1, t * 5, (1 - t) * 5);
+    const ph = t * cycles;
+    const sn = Math.sin(ph * Math.PI * 2);
+    let y = p[1], ry = p[3], rz = p[4] || 0, sq = p[5] || 1;
+    if (style === 'dance') { y += Math.abs(sn) * 0.25 * env; ry += 0.3 * sn * env; rz += (rig ? 0.05 : 0.15) * sn * env; }
+    else if (!rig) {
+      if (style === 'wave') rz += 0.16 * sn * env;
+      else if (style === 'yes') sq = 1 - 0.1 * Math.max(0, sn) * env;
+      else if (style === 'no') ry += 0.35 * sn * env;
+    }
+    const pose = rig ? R.gait(rig, style, ph, env, p[6] ? p[6].map((q) => (q ? [...q] : null)) : null) : p[6];
+    const f = JSON.parse(JSON.stringify(base));
+    f.a[a.id] = [p[0], y, p[2], ry, rz, sq, pose, p[7]];
+    list.push(f);
+  }
+  if (cursor === null) S.frames.push(...list);
+  else { S.frames.splice(cursor + 1, 0, ...list); cursor += list.length; }
+  setPose(a, list[list.length - 1].a[a.id]);
+  save();
+  endMagic();
+  syncActors();
+  renderFilm();
+  sfx.plop(0.4);
+  sfx.buzz(25);
+}
+
 function angleDiff(a, b) {
   let d = b - a;
   while (d > Math.PI) d -= Math.PI * 2;
