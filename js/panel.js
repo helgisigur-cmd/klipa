@@ -7,7 +7,7 @@ import { openGate } from './gate.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVEL_TEXT = {
-  litla: ['Litla borðið', '4–6 ára: leirdósir, klípa, rúlla, festa, pota og augnastimpill. Myndaver með töfrahreyfingu; leirkarlar fá grind sjálfkrafa.'],
+  litla: ['Litla borðið', '4–6 ára: leirdósir, klípa, rúlla, festa, pota, standur, kökuform og augnastimpill. Myndaver með töfrahreyfingu; leirkarlar fá grind sjálfkrafa.'],
   stora: ['Stóra borðið', '7–9 ára: öll verkfæri, litablöndun, vírgrind, ramma fyrir ramma og rödd.'],
   smidjan: ['Smiðjan', '10–12 ára: allt, líka svipbrigði, tónlist, hljóðbrellur og lengri myndir.'],
 };
