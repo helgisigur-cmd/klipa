@@ -20,7 +20,7 @@ Leir sem er dreginn aftur ofan í dós hverfur. Blandaðir litir fá sína eigin
 | --- | --- |
 | Hringir yfir klípu | Rúllar henni í kúlu (*ding* þegar hún er alveg kringlótt) |
 | Fram og til baka í beina línu | Rúllar henni í pylsu eða orm |
-| Þrír fingur á klípu | Fletur hana út |
+| Halda fingri kyrrum á klípu | Fletur hana smám saman út (þrír fingur fletja hana líka í einu) |
 | Draga klípu á aðra klípu | Festir hana; löng klípa leggst lárétt (augabrún, hönd) |
 | Pota með einum fingri | Gerir holu |
 | Tveir fingur klípa saman á leirhlut | Klípur út odd (eyra, nef) |

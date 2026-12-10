@@ -29,7 +29,7 @@ function gesture(g, parts) {
   switch (g.k) {
     case 'roll': return `<path d="M${x + 34} ${y - 10}a35 26 0 1 1-12-18" ${ink}/><path d="M${x + 18} ${y - 34}l6 6-8 3" ${ink}/>`;
     case 'line': return `<path d="M${x - 40} ${y - 26}h80M${x - 32} ${y - 33}l-8 7 8 7M${x + 32} ${y - 33}l8 7-8 7" ${ink}/>`;
-    case 'press': return [-12, 0, 12].map((d) => `<circle cx="${x + d}" cy="${y - 4}" r="6" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="2"/>`).join('') + `<path d="M${x} ${y - 40}v18M${x - 6} ${y - 28}l6 6 6-6" ${ink}/>`;
+    case 'press': return `<circle cx="${x}" cy="${y - 4}" r="11" fill="none" stroke="#ff6f00" stroke-width="2" stroke-dasharray="3 3"/><circle cx="${x}" cy="${y - 4}" r="7" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="2"/><path d="M${x} ${y - 44}v22M${x - 6} ${y - 30}l6 6 6-6" ${ink}/>`;
     case 'pinch': return `<circle cx="${x - 10}" cy="${y}" r="6" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="2"/><circle cx="${x + 10}" cy="${y}" r="6" fill="#ffd9b8" stroke="#8a5a3c" stroke-width="2"/><path d="M${x + 18} ${y - 4}l16-10M${x + 28} ${y - 16}l6 2-2 6" ${ink}/>`;
     case 'drop': return `<path d="M${x} ${y - 52}v24M${x - 7} ${y - 35}l7 8 7-8" ${ink}/>`;
     case 'pick': return `<path d="M${x + 30} ${y - 40}L${x + 6} ${y - 6}" stroke="#d7b26b" stroke-width="5" stroke-linecap="round"/><path d="M${x + 6} ${y - 6}l-3 4" stroke="#8d6e63" stroke-width="3"/>`;
@@ -78,7 +78,7 @@ export const CARDS = [
     id: 'lundi',
     steps: [
       { k: 'roll', tub: C.black, parts: [{ t: 'e', x: 100, y: 88, rx: 30, ry: 36, c: C.black }], say: 'Taktu stóra svarta klípu og rúllaðu henni í kúlu. Þetta er búkurinn.' },
-      { k: 'press', tub: C.white, parts: [{ t: 'e', x: 100, y: 96, rx: 18, ry: 24, c: C.white }], say: 'Taktu hvíta klípu, ýttu á hana með þremur fingrum svo hún verði flöt og festu hana framan á.' },
+      { k: 'press', tub: C.white, parts: [{ t: 'e', x: 100, y: 96, rx: 18, ry: 24, c: C.white }], say: 'Taktu hvíta klípu og haltu fingrinum á henni þar til hún verður flöt. Festu hana svo framan á.' },
       { k: 'drop', tub: C.black, parts: [{ t: 'b', x: 100, y: 42, r: 20, c: C.black }, { t: 'e', x: 100, y: 46, rx: 13, ry: 11, c: C.white }], say: 'Festu svarta kúlu ofan á fyrir höfuðið og litla hvíta plötu framan á.' },
       { k: 'pinch', tub: C.orange, parts: [{ t: 'tri', pts: [[106, 42], [128, 50], [106, 56]], c: C.orange }], say: 'Taktu appelsínugula klípu, festu hana á andlitið og klíptu út odd. Þetta er goggurinn.' },
       { k: 'stand', tub: C.orange, parts: [{ t: 's', x1: 90, y1: 122, x2: 80, y2: 132, w: 9, c: C.orange }, { t: 's', x1: 110, y1: 122, x2: 120, y2: 132, w: 9, c: C.orange }], say: 'Rúllaðu tvær litlar appelsínugular pylsur. Settu lundann á standinn, snúðu honum á hvolf og festu fæturna undir. Snúðu honum svo aftur við og leggðu hann á borðið.' },
@@ -91,7 +91,7 @@ export const CARDS = [
       { k: 'line', tub: C.green, parts: [{ t: 's', x1: 100, y1: 74, x2: 100, y2: 132, w: 9, c: C.green }], say: 'Taktu græna klípu og rúllaðu henni fram og til baka í langa pylsu. Þetta er stilkurinn.' },
       { k: 'cutter', form: 'blom', tub: C.pink, parts: [{ t: 'shape', form: 'blom', x: 100, y: 48, R: 32, c: C.pink }], say: 'Taktu bleika klípu. Veldu kökuformið og ýttu á það þar til þú sérð blómið. Pikkaðu svo á leirinn og festu blómið efst á stilkinn.' },
       { k: 'drop', tub: C.yellow, parts: [{ t: 'b', x: 100, y: 48, r: 10, c: C.yellow }], say: 'Rúllaðu litla gula kúlu og festu hana í miðjuna á blóminu.' },
-      { k: 'press', tub: C.green, parts: [{ t: 'e', x: 118, y: 104, rx: 14, ry: 6, c: C.green }, { t: 'e', x: 82, y: 112, rx: 14, ry: 6, c: C.green }], say: 'Búðu til tvær litlar grænar klípur, ýttu á þær svo þær verði flatar og festu þær á stilkinn. Þetta eru laufblöðin.' },
+      { k: 'press', tub: C.green, parts: [{ t: 'e', x: 118, y: 104, rx: 14, ry: 6, c: C.green }, { t: 'e', x: 82, y: 112, rx: 14, ry: 6, c: C.green }], say: 'Búðu til tvær litlar grænar klípur og haltu fingrinum á þeim þar til þær verða flatar. Festu þær á stilkinn. Þetta eru laufblöðin.' },
       { k: 'cutter', form: 'hjarta', tub: '#e53935', parts: [{ t: 'shape', form: 'hjarta', x: 150, y: 116, R: 14, c: '#e53935' }], say: 'Viltu meira? Skerðu út rautt hjarta með kökuforminu og leggðu það hjá blóminu.' },
     ],
   },

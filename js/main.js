@@ -313,7 +313,10 @@ function endPointer(e) {
       finishGrowth(s);
       if (s.mode === 'take') launchFromTub(s);
       break;
-    case 'press': if (tap) poke(s); break;
+    case 'press':
+      if (s.flattened) w.settle(s.group, () => w.commit(s.before));
+      else if (tap) poke(s);
+      break;
     case 'drag': endDrag(s, x, y); break;
     case 'pinch': { active.delete(s.partner); endPinch(s); break; }
     case 'pinchPartner': { const p = active.get(s.partner); if (p) { active.delete(s.partner); endPinch(p); } break; }
@@ -874,7 +877,7 @@ const zoomBtn = document.getElementById('zoomout');
 w.onView((v) => { zoomBtn.hidden = v.z < 1.02; });
 zoomBtn.addEventListener('click', () => { sfx.unlock(); sfx.whoosh(); w.resetView(); });
 
-// ---------- Pota, klípa út odd, fletja með þremur fingrum ----------
+// ---------- Pota, klípa út odd, fletja (halda fingri eða þrír fingur) ----------
 function poke(s) {
   const b = W.blobs.get(s.id);
   if (!b) return;
@@ -929,6 +932,30 @@ function endPinch(p) {
   w.rebuild(b);
   w.settle(b.group, () => { if (pulled || p.wasLifted) w.commit(p.before); });
 }
+
+// Halda fingri kyrrum á klípu: hún fletst smám saman út (eins og að þrýsta á alvöru leir).
+const HOLD_MS = 600;
+w.onFrame(() => {
+  let any = false;
+  const t = now();
+  for (const s of active.values()) {
+    if (s.mode !== 'press' || ui.tool !== 'hand' || s.flatDone) continue;
+    const b = W.blobs.get(s.id);
+    if (!b || w.members(b.group).length > 1 || b.group === w.heldGroup() || w.busyGroups.has(b.group)) continue;
+    if (Math.hypot(s.x - s.x0, s.y - s.y0) > 10) continue;
+    any = true;
+    if (t - s.t0 < HOLD_MS || t - (s.lastFlat || 0) < 130) continue;
+    s.lastFlat = t;
+    if (!flattenStep(b, 0.88)) { s.flatDone = true; sfx.thud(); sfx.buzz(20); continue; }
+    s.flattened = true;
+    restOnFloor(b);
+    w.rebuild(b);
+    w.squash(b.id, 0.35);
+    sfx.squish(0.5);
+    sfx.buzz(8);
+  }
+  return any;
+});
 
 function threeFingers(pid, b, others) {
   const before = others[0].before;
