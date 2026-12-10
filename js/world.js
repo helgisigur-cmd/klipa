@@ -1,7 +1,7 @@
 // Senan, klípurnar, leirhlutir, snúningsdiskur, hreyfimyndir, afturkall og vistun.
 import * as THREE from 'three';
 import { makeClayNormalMap, makeTableTexture } from './texture.js';
-import { buildBlobGeometry, extentLocal } from './clay.js';
+import { buildBlobGeometry, extentLocal, closestLocal } from './clay.js';
 
 export const SAVE_KEY = 'klipa.v1';
 const OLD_KEY = 'klipa.afangi0';
@@ -118,24 +118,51 @@ export function extentWorld(b, dw) {
   return extentLocal(b, [u.x, u.y, u.z]);
 }
 
+/** Næsti punktur á yfirborði klípu við heimspunkt x: {p, n} í heimshnitum. */
+function closestWorld(b, x) {
+  const q = Q(b.quat);
+  const l = x.clone().sub(V(b.pos)).applyQuaternion(q.clone().invert());
+  const r = closestLocal(b, [l.x, l.y, l.z]);
+  return { p: V(r.p).applyQuaternion(q).add(V(b.pos)), n: V(r.n).applyQuaternion(q) };
+}
+
+/**
+ * Snertifletir klípu b við klípurnar sem hún er föst við og við borðið, í staðbundnum hnitum b.
+ * Snertistaðurinn er fundinn sem næstu punktar yfirborðanna tveggja (ekki miðjanna), svo löng
+ * og mjó klípa (stilkur, fótur) fletjist aðeins þar sem eitthvað er fest á hana.
+ */
 export function contactsFor(b, map = W.blobs, floor = floorAt) {
   const inv = Q(b.quat).invert();
   const list = [];
   for (const id of b.links) {
     const o = map.get(id);
     if (!o) continue;
-    const d = V(o.pos).sub(V(b.pos));
-    const D = d.length();
-    if (D < 1e-4) continue;
-    d.divideScalar(D);
-    const rA = extentWorld(b, d), rB = extentWorld(o, d.clone().negate());
-    let t = (D * D + rA * rA - rB * rB) / (2 * D);
-    t = Math.min(Math.max(t, -0.3 * rA), 0.97 * rA);
-    const discR = Math.sqrt(Math.max(rA * rA - t * t, (0.2 * rA) ** 2));
-    d.applyQuaternion(inv);
-    list.push({ u: [d.x, d.y, d.z], t, discR, band: Math.min(0.45 * discR, 0.5 * rA), bulge: 0.14 * discR });
+    // Næstu punktar: víxlvarpanir á milli yfirborðanna.
+    let x = V(o.pos), A = null, Bp = null;
+    for (let k = 0; k < 5; k++) {
+      A = closestWorld(b, x);
+      Bp = closestWorld(o, A.p);
+      x = Bp.p;
+    }
+    const n = A.n.clone().normalize();
+    const rA = extentWorld(b, n);
+    // Mætingarslétta mitt á milli yfirborðanna (neikvætt = skarast). Aldrei dýpra en 40% inn.
+    let c = Bp.p.clone().sub(A.p).dot(n) / 2;
+    if (c > 0.03 * rA) continue;
+    c = Math.max(Math.min(c, 0), -0.4 * rA);
+    // Breidd flatarins: þversnið hinnar klípunnar þar sem hún mætir sléttunni.
+    const t1 = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize();
+    const t2 = new THREE.Vector3().crossVectors(n, t1);
+    const eLat = (extentWorld(o, t1) + extentWorld(o, t2)) / 2;
+    const eB = Math.max(1e-3, extentWorld(o, n.clone().negate()));
+    const hB = V(o.pos).sub(A.p).dot(n) - c;
+    const ratio = Math.min(0.95, Math.max(0, hB / eB));
+    const discR = Math.max(0.3 * eLat, eLat * Math.sqrt(1 - ratio * ratio));
+    const p = A.p.clone().sub(V(b.pos)).applyQuaternion(inv);
+    const nl = n.clone().applyQuaternion(inv);
+    list.push({ p: [p.x, p.y, p.z], n: [nl.x, nl.y, nl.z], c, lim: discR, discR, band: Math.min(0.45 * discR, 0.5 * rA), bulge: Math.min(0.14 * discR, 0.25 * rA) });
   }
-  // Borðið eða diskurinn.
+  // Borðið eða diskurinn: slétta yfir allan botninn.
   const down = new THREE.Vector3(0, -1, 0);
   const ext = extentWorld(b, down);
   const h = b.pos[1] - floor(b.pos[0], b.pos[2]);
@@ -143,7 +170,7 @@ export function contactsFor(b, map = W.blobs, floor = floorAt) {
     const t = Math.max(h, 0.3 * ext);
     const discR = Math.sqrt(Math.max(ext * ext - t * t, 1e-4));
     const u = down.applyQuaternion(inv);
-    list.push({ u: [u.x, u.y, u.z], t, discR, band: 0.35 * discR, bulge: 0.08 * discR });
+    list.push({ p: [u.x * t, u.y * t, u.z * t], n: [u.x, u.y, u.z], c: 0, lim: 0, discR, band: 0.35 * discR, bulge: 0.08 * discR });
   }
   return list;
 }

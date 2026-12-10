@@ -103,6 +103,33 @@ export function extentLocal(b, u) {
   return e;
 }
 
+/**
+ * Næsti punktur á yfirborði klípunnar (sporbaugur, kökuform nálgað) við staðbundinn punkt q.
+ * Skilar {p, n} í staðbundnum hnitum.
+ */
+export function closestLocal(b, q) {
+  let R = [b.r * b.s[0], b.r * b.s[1], b.r * b.s[2]];
+  if (b.form) { const k = rho(b.form, Math.atan2(-q[2], q[0])); R = [R[0] * k, R[1], R[2] * k]; }
+  const R2 = R.map((v) => v * v);
+  const f = (t) => { let sum = 0; for (let i = 0; i < 3; i++) { const v = (R[i] * q[i]) / (t + R2[i]); sum += v * v; } return sum - 1; };
+  const inside = (q[0] / R[0]) ** 2 + (q[1] / R[1]) ** 2 + (q[2] / R[2]) ** 2 < 1;
+  let lo, hi;
+  if (inside) { lo = -Math.min(...R2) * 0.999; hi = 0; } else { lo = 0; hi = 2 * Math.max(...R) * Math.hypot(...q) + 1e-6; }
+  let p;
+  if (inside && f(lo) < 0) {
+    // Punktur nálægt miðju: varpa beint út.
+    const l = Math.hypot(q[0] / R[0], q[1] / R[1], q[2] / R[2]) || 1;
+    p = q[0] || q[1] || q[2] ? q.map((v) => v / l) : [0, R[1], 0];
+  } else {
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; }
+    const t = (lo + hi) / 2;
+    p = q.map((v, i) => (R2[i] * v) / (t + R2[i]));
+  }
+  const n = p.map((v, i) => v / R2[i]);
+  const nl = Math.hypot(...n) || 1;
+  return { p, n: n.map((v) => v / nl) };
+}
+
 /** Breytir staðbundnum punkti í stefnu í stikarúmi. */
 export function paramDir(b, p) {
   const x = p[0] / b.s[0], y = p[1] / b.s[1], z = p[2] / b.s[2];
@@ -231,27 +258,34 @@ export function buildBlobGeometry(b, contacts) {
       }
     }
 
-    // 5. Snertifletir.
+    // 5. Snertifletir: flatt út við slétta (p, n, c) og bólgin brún. lim takmarkar flötinn til
+    //    hliðanna svo aðeins bletturinn þar sem klípurnar mætast fletjist (ekki heill endi).
     for (const c of contacts) {
-      const ux = c.u[0], uy = c.u[1], uz = c.u[2];
-      let sd = vx * ux + vy * uy + vz * uz;
-      if (sd > c.t) {
-        const d = sd - c.t;
-        vx -= ux * d; vy -= uy * d; vz -= uz * d;
-        sd = c.t;
+      const ux = c.n[0], uy = c.n[1], uz = c.n[2];
+      const ox = vx - c.p[0], oy = vy - c.p[1], oz = vz - c.p[2];
+      let sd = ox * ux + oy * uy + oz * uz;
+      if (sd < c.c - c.band) continue;
+      const lx = ox - ux * sd, ly = oy - uy * sd, lz = oz - uz * sd;
+      const pl = Math.hypot(lx, ly, lz);
+      let wl = 1;
+      if (c.lim) {
+        wl = 1 - smooth(c.lim, c.lim * 1.4, pl);
+        if (wl <= 0) continue;
       }
-      if (sd > c.t - c.band) {
-        let w = 1 - (c.t - sd) / c.band;
+      if (sd > c.c) {
+        const d = (sd - c.c) * wl;
+        vx -= ux * d; vy -= uy * d; vz -= uz * d;
+        sd -= d;
+      }
+      if (sd > c.c - c.band && pl > 1e-5) {
+        let w = 1 - (c.c - sd) / c.band;
+        w = Math.min(1, w);
         w = w * w * (3 - 2 * w);
-        const px = vx - ux * sd, py = vy - uy * sd, pz = vz - uz * sd;
-        const pl = Math.hypot(px, py, pz);
-        if (pl > 1e-5) {
-          let rad = (pl - 0.4 * c.discR) / (0.6 * c.discR);
-          rad = rad < 0 ? 0 : rad > 1 ? 1 : rad;
-          rad = rad * rad * (3 - 2 * rad);
-          const off = (c.bulge * w * rad) / pl;
-          vx += px * off; vy += py * off; vz += pz * off;
-        }
+        let rad = (pl - 0.4 * c.discR) / (0.6 * c.discR);
+        rad = rad < 0 ? 0 : rad > 1 ? 1 : rad;
+        rad = rad * rad * (3 - 2 * rad);
+        const off = (c.bulge * w * rad * wl) / pl;
+        vx += lx * off; vy += ly * off; vz += lz * off;
       }
     }
     pos[i * 3] = vx; pos[i * 3 + 1] = vy; pos[i * 3 + 2] = vz;
